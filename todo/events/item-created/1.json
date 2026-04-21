@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://schema.ticked.io/events/todo.item-created/1",
+  "title": "ItemCreated",
+  "description": "A user created a new to-do item.",
+  "type": "object",
+  "required": ["id", "title"],
+  "properties": {
+    "id":          { "type": "string", "description": "Client-generated UUID" },
+    "title":       { "type": "string", "minLength": 1, "maxLength": 200 },
+    "description": { "type": "string", "maxLength": 1000 }
+  }
+}

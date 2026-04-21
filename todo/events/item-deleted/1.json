@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://schema.ticked.io/events/todo.item-deleted/1",
+  "title": "ItemDeleted",
+  "description": "A user deleted a to-do item.",
+  "type": "object",
+  "required": ["id"],
+  "properties": {
+    "id": { "type": "string" }
+  }
+}

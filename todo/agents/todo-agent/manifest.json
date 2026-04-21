@@ -1,0 +1,6 @@
+{
+  "name": "todo-agent",
+  "description": "Maintains the todo item view in response to todo events",
+  "subscribes": ["todo.item-created:1", "todo.item-completed:1", "todo.item-deleted:1"],
+  "writes": ["todo.item"]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Todo",
+  "namespace": "todo",
+  "version": "1.0.0",
+  "description": "Simple to-do list application — reference implementation for the Ticked platform",
+  "providerId": "ticked",
+  "main-nav-item": {
+    "label": "All To Do Items",
+    "view": "todo-list",
+    "entity": "todo.item"
+  }
+}
