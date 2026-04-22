@@ -157,7 +157,7 @@ const viewsDir = path.join(SOLUTION_DIR, 'views');
 if (fs.existsSync(viewsDir)) {
   for (const file of fs.readdirSync(viewsDir)) {
     if (!file.endsWith('.js')) continue;
-    const viewName = file.replace('.js', '');
+    const viewName = file.replace(/\.js$/, '');
     views.push({
       name: viewName,
       file: `views/${file}`,
