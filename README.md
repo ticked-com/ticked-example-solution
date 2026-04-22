@@ -41,39 +41,45 @@ Views are written as `.tml.js` files and import one binding from the SDK. Everyt
 
 ### State
 
-`ticked.state` returns a **read/write pair** — separating the reactive read surface from the mutation API. The entity type is registered at view load time so the platform can pre-fetch initial data.
+`ticked.state` holds **general-purpose local reactive state** — not tied to any platform entity. Any call to the setter triggers a re-render.
+
+```js
+const [getValue, setValue] = ticked.state(initialValue)
+
+setValue(newValue)              // direct assignment
+setValue(prev => prev + 1)     // updater function
+const current = getValue()     // read current value
+```
+
+### Entities
+
+`ticked.entities.get` registers a platform entity for initial fetch and real-time tracking. Returns a **read/write pair** — the reactive read surface and the mutation API are always separate. Any mutation method call triggers a re-render automatically; no explicit plumbing required.
 
 **Collection** (all items for the current user):
 
 ```js
-const [items, mutate] = ticked.state('namespace.entityType')
+const [items, mutate] = ticked.entities.get('namespace.entityType')
 ```
 
 | | Description |
 |---|---|
 | `items.length` | Number of items currently in state |
-| `items.map(fn)` / `items.find(fn)` / `items.filter(fn)` | Standard array iteration (always reflects current state) |
-| `mutate.add(event)` | Appends the event payload as a new item, triggers re-render |
-| `mutate.update(event)` | Replaces the item matching `event.id`, triggers re-render |
-| `mutate.remove(event)` | Removes the item matching `event.id`, triggers re-render |
+| `items.map(fn)` / `items.find(fn)` / `items.filter(fn)` | Standard array iteration — always reads current state |
+| `mutate.add(event)` | Appends the event payload as a new item |
+| `mutate.update(event)` | Replaces the item matching `event.id` with the updated payload |
+| `mutate.remove(event)` | Removes the item matching `event.id` |
 
-**Single item** (one entity by its SK):
+**Single item** (one entity by its SK, typically from `ticked.view`):
 
 ```js
-const [item, mutate] = ticked.state('namespace.entityType.sk')
+const [item, mutate] = ticked.entities.get(`namespace.entityType.${ticked.view.id}`)
 ```
 
 | | Description |
 |---|---|
 | `item()` | Returns the current item object, or `null` while loading |
-| `mutate.update(data)` | Merges `data` into the item, triggers re-render |
-| `mutate.remove(event)` | Clears the item from state, triggers re-render |
-
-The SK in the entity ref can be a literal value or, more commonly, the current view parameter:
-
-```js
-const [item, mutate] = ticked.state(`todo.item.${ticked.view.id}`)
-```
+| `mutate.update(data)` | Merges `data` into the item |
+| `mutate.remove()` | Clears the item from state |
 
 ### CQRS — commands and confirmed events
 
@@ -91,7 +97,7 @@ Commands and confirmed events may carry **different payloads**. For example:
 Never update local state in the action handler. Wait for the confirmed event:
 
 ```js
-const [items, mutate] = ticked.state('todo.item')
+const [items, mutate] = ticked.entities.get('todo.item')
 
 // Send a command — the UI does not know what the agent will set on the item
 ticked.sendEvent('todo.add-item:1', { title: 'Buy milk' })

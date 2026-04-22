@@ -6,8 +6,8 @@ const id = ticked.view.id
 
 // State — registers a single 'todo.item' entity by its SK for fetch and change tracking.
 // item    — getter fn returning the current item or null while loading.
-// mutate  — { update, remove } (write); triggers a re-render.
-const [item, mutate] = ticked.state(`todo.item.${id}`)
+// mutate  — { update, remove } (write); any call triggers a re-render automatically.
+const [item, mutate] = ticked.entities.get(`todo.item.${id}`)
 
 // Confirmed event listeners
 ticked.onEvent('todo.item-updated:1',   event => mutate.update(event))
