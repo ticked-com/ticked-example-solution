@@ -28,10 +28,97 @@ Create a new subdirectory following the standard solution structure:
 │       ├── handler.js             Pure domain logic — zero imports
 │       └── manifest.json          subscribes + writes declarations
 └── views/
-    └── {view}.js                  View template (platform DSL)
+    └── {view}.tml.js              View template (TML — Ticked Markup Language)
 ```
 
 No `package.json`, no build step, no imports. The platform provides all runtime services.
+
+---
+
+## ticked-solutions-sdk API
+
+Views are written as `.tml.js` files and import one binding from the SDK. Everything else — user identity, event routing, persistence — is provided by the platform.
+
+### State
+
+```js
+const items = ticked.state('namespace.entityType')
+```
+
+Binds a reactive local collection to a solution entity type. Always scoped to the current user — the platform enforces this; providers never handle user identity directly. Populated on view load and kept in sync by `onEvent` listeners.
+
+| Method | Description |
+|--------|-------------|
+| `collection.add(event)` | Appends the event payload as a new item |
+| `collection.update(event)` | Replaces the item matching `event.id` with the updated payload |
+| `collection.remove(event)` | Removes the item matching `event.id` |
+
+### CQRS event pattern
+
+Interactions are **not atomic** — a command is a user request; the confirmed event is the platform's response. Always send a command and listen for the corresponding confirmed event separately.
+
+| Direction | Naming convention | Example |
+|-----------|------------------|---------|
+| **Command** — user intent | `namespace.entity-verb:version` | `todo.item-create:1` |
+| **Confirmed event** — platform response | `namespace.entity-verbed:version` | `todo.item-created:1` |
+
+```js
+// Send a command (user intent)
+ticked.sendEvent('todo.item-create:1', { id: ticked.randomId(), title: 'Buy milk' })
+
+// Listen for the confirmed event (platform response)
+ticked.onEvent('todo.item-created:1', event => items.add(event))
+```
+
+Do not update local state in the action handler. Wait for the confirmed event so the UI reflects only what the platform has accepted.
+
+### Events
+
+```js
+ticked.sendEvent(eventType, detail)
+```
+Sends a command or event to the platform event bus. The platform injects the current user context — providers never include user identity in the detail payload.  
+Format: `'namespace.verb:version'` e.g. `'todo.item-create:1'`
+
+```js
+ticked.onEvent(eventType, handler)
+```
+Registers a listener for confirmed platform events delivered via AppSync. Use to update local state after the agent has processed the command.
+
+### Actions
+
+Local functions bound to `onSubmit` on `<form>` or `onClick` on `<button>` elements. Each receives a `context` argument:
+
+| Trigger | `context.data` value |
+|---------|----------------------|
+| `<form onSubmit="add">` | Object of field values keyed by `name` e.g. `{ title, description }` |
+| `<button onClick="remove" data="{id}">` | The value of the `data` attribute e.g. the item id string |
+
+### Navigation
+
+```
+<a href="#todo">           Main view (root hash matches manifest nav entry)
+<a href="#todo-{id}">      Detail view — hash routed to todo-detail.tml.js
+```
+
+```js
+ticked.navigate.parts      // Current hash split by '-': ['todo'] or ['todo', '{id}']
+ticked.navigate('#todo')   // Programmatic navigation e.g. after delete
+```
+
+Detail views read the dynamic segment from the hash:
+
+```js
+const id = ticked.navigate.parts[1]   // e.g. 'abc123' from #todo-abc123
+```
+
+### Utilities
+
+```js
+ticked.randomId()   // Generates a UUID for use as a client-generated entity id
+```
+
+---
 
 ## Bundling and publishing
 
