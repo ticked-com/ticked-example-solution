@@ -53,37 +53,50 @@ Binds a reactive local collection to a solution entity type. Always scoped to th
 | `collection.update(event)` | Replaces the item matching `event.id` with the updated payload |
 | `collection.remove(event)` | Removes the item matching `event.id` |
 
-### CQRS event pattern
+### CQRS — commands and confirmed events
 
-Interactions are **not atomic** — a command is a user request; the confirmed event is the platform's response. Always send a command and listen for the corresponding confirmed event separately.
+Each interaction involves two **separate, explicitly defined events** — a command sent by the UI and a confirmed event emitted by the agent. They are independent event types with their own schemas; the relationship between them is domain logic, not a platform naming convention.
 
-| Direction | Naming convention | Example |
-|-----------|------------------|---------|
-| **Command** — user intent | `namespace.entity-verb:version` | `todo.item-create:1` |
-| **Confirmed event** — platform response | `namespace.entity-verbed:version` | `todo.item-created:1` |
+| Role | Who sends it | Schema owner | Example |
+|------|-------------|--------------|---------|
+| **Command** | UI → EventBridge → agent | Provider defines in `events/` | `todo.add-item:1` |
+| **Confirmed event** | Agent → EventBridge → UI | Provider defines in `events/` | `todo.item-created:1` |
+
+Commands and confirmed events may carry **different payloads**. For example:
+- `todo.add-item:1` (command): `{ title, description }` — only what the user provided; no id
+- `todo.item-created:1` (confirmed): `{ id, title, description, status, createdAt }` — enriched by the agent
+
+Never update local state in the action handler. Wait for the confirmed event:
 
 ```js
-// Send a command (user intent)
-ticked.sendEvent('todo.item-create:1', { id: ticked.randomId(), title: 'Buy milk' })
+// Send a command — the UI does not know what the agent will set on the item
+ticked.sendEvent('todo.add-item:1', { title: 'Buy milk' })
 
-// Listen for the confirmed event (platform response)
+// Update local state only when the agent confirms — with the full enriched payload
 ticked.onEvent('todo.item-created:1', event => items.add(event))
 ```
 
-Do not update local state in the action handler. Wait for the confirmed event so the UI reflects only what the platform has accepted.
+The agent manifest declares both sides:
+
+```json
+{
+  "subscribes": ["todo.add-item:1"],
+  "publishes":  ["todo.item-created:1"]
+}
+```
 
 ### Events
 
 ```js
 ticked.sendEvent(eventType, detail)
 ```
-Sends a command or event to the platform event bus. The platform injects the current user context — providers never include user identity in the detail payload.  
-Format: `'namespace.verb:version'` e.g. `'todo.item-create:1'`
+Sends a command event to the platform event bus. The platform injects the current user context — providers never include user identity in the detail payload.  
+Format: `'namespace.event-name:version'` e.g. `'todo.add-item:1'`
 
 ```js
 ticked.onEvent(eventType, handler)
 ```
-Registers a listener for confirmed platform events delivered via AppSync. Use to update local state after the agent has processed the command.
+Registers a listener for confirmed events delivered via AppSync after the agent has processed a command.
 
 ### Actions
 

@@ -1,6 +1,17 @@
 {
   "name": "todo-agent",
-  "description": "Maintains the todo item view in response to todo events",
-  "subscribes": ["todo.item-created:1", "todo.item-completed:1", "todo.item-deleted:1"],
+  "description": "Processes todo commands and emits confirmed events with enriched state",
+  "subscribes": [
+    "todo.add-item:1",
+    "todo.complete-item:1",
+    "todo.delete-item:1",
+    "todo.update-item:1"
+  ],
+  "publishes": [
+    "todo.item-created:1",
+    "todo.item-completed:1",
+    "todo.item-deleted:1",
+    "todo.item-updated:1"
+  ],
   "writes": ["todo.item"]
 }

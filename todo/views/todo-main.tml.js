@@ -11,18 +11,17 @@ ticked.onEvent('todo.item-deleted:1',   event => items.remove(event))
 // Commands — user intent sent to the platform; matched confirmed events drive state updates
 const add = context => {
   if (!context.data.title?.trim()) return
-  ticked.sendEvent('todo.item-create:1', {
-    id: ticked.randomId(),
+  ticked.sendEvent('todo.add-item:1', {
     title: context.data.title.trim(),
     description: context.data.description?.trim() || undefined
   })
 }
 
 const complete = context =>
-  ticked.sendEvent('todo.item-complete:1', { id: context.data })
+  ticked.sendEvent('todo.complete-item:1', { id: context.data })
 
 const remove = context =>
-  ticked.sendEvent('todo.item-delete:1', { id: context.data })
+  ticked.sendEvent('todo.delete-item:1', { id: context.data })
 
 // View renderer
 export default view =>
