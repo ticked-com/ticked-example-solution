@@ -41,17 +41,39 @@ Views are written as `.tml.js` files and import one binding from the SDK. Everyt
 
 ### State
 
+`ticked.state` returns a **read/write pair** — separating the reactive read surface from the mutation API. The entity type is registered at view load time so the platform can pre-fetch initial data.
+
+**Collection** (all items for the current user):
+
 ```js
-const items = ticked.state('namespace.entityType')
+const [items, mutate] = ticked.state('namespace.entityType')
 ```
 
-Binds a reactive local collection to a solution entity type. Always scoped to the current user — the platform enforces this; providers never handle user identity directly. Populated on view load and kept in sync by `onEvent` listeners.
+| | Description |
+|---|---|
+| `items.length` | Number of items currently in state |
+| `items.map(fn)` / `items.find(fn)` / `items.filter(fn)` | Standard array iteration (always reflects current state) |
+| `mutate.add(event)` | Appends the event payload as a new item, triggers re-render |
+| `mutate.update(event)` | Replaces the item matching `event.id`, triggers re-render |
+| `mutate.remove(event)` | Removes the item matching `event.id`, triggers re-render |
 
-| Method | Description |
-|--------|-------------|
-| `collection.add(event)` | Appends the event payload as a new item |
-| `collection.update(event)` | Replaces the item matching `event.id` with the updated payload |
-| `collection.remove(event)` | Removes the item matching `event.id` |
+**Single item** (one entity by its SK):
+
+```js
+const [item, mutate] = ticked.state('namespace.entityType.sk')
+```
+
+| | Description |
+|---|---|
+| `item()` | Returns the current item object, or `null` while loading |
+| `mutate.update(data)` | Merges `data` into the item, triggers re-render |
+| `mutate.remove(event)` | Clears the item from state, triggers re-render |
+
+The SK in the entity ref can be a literal value or, more commonly, the current view parameter:
+
+```js
+const [item, mutate] = ticked.state(`todo.item.${ticked.view.id}`)
+```
 
 ### CQRS — commands and confirmed events
 
@@ -69,11 +91,13 @@ Commands and confirmed events may carry **different payloads**. For example:
 Never update local state in the action handler. Wait for the confirmed event:
 
 ```js
+const [items, mutate] = ticked.state('todo.item')
+
 // Send a command — the UI does not know what the agent will set on the item
 ticked.sendEvent('todo.add-item:1', { title: 'Buy milk' })
 
 // Update local state only when the agent confirms — with the full enriched payload
-ticked.onEvent('todo.item-created:1', event => items.add(event))
+ticked.onEvent('todo.item-created:1', event => mutate.add(event))
 ```
 
 The agent manifest declares both sides:
@@ -100,35 +124,40 @@ Registers a listener for confirmed events delivered via AppSync after the agent 
 
 ### Actions
 
-Local functions bound to `onSubmit` on `<form>` or `onClick` on `<button>` elements. Each receives a `context` argument:
+Local functions bound to `onSubmit` on `<form>` or `onClick` on `<button>` elements. Each receives a `context` argument. Named exports from the view module are automatically wired as actions by the platform renderer.
 
 | Trigger | `context.data` value |
 |---------|----------------------|
 | `<form onSubmit="add">` | Object of field values keyed by `name` e.g. `{ title, description }` |
 | `<button onClick="remove" data="{id}">` | The value of the `data` attribute e.g. the item id string |
 
-### Navigation
+```js
+const add = context => { /* context.data = { title, description } */ }
+
+export { add, complete, remove }   // named exports = available actions
+export default view => `...`       // default export = view renderer
+```
+
+### Navigation and view parameters
+
+Hash routing is file-system driven — the filename encodes the route pattern. Parameters in `[brackets]` are extracted from the hash and exposed via `ticked.view`:
 
 ```
-<a href="#todo">           Main view (root hash matches manifest nav entry)
-<a href="#todo-{id}">      Detail view — hash routed to todo-detail.tml.js
+views/
+  todo.tml.js          →  #todo
+  todo-[id].tml.js     →  #todo-{id}   →  ticked.view.id = '{id}'
 ```
 
 ```js
-ticked.navigate.parts      // Current hash split by '-': ['todo'] or ['todo', '{id}']
-ticked.navigate('#todo')   // Programmatic navigation e.g. after delete
+ticked.view.id          // Named param extracted from the hash; name matches [bracket] in filename
+ticked.navigate.to('#todo')  // Programmatic navigation e.g. after delete
 ```
 
-Detail views read the dynamic segment from the hash:
+TML link elements navigate declaratively:
 
-```js
-const id = ticked.navigate.parts[1]   // e.g. 'abc123' from #todo-abc123
 ```
-
-### Utilities
-
-```js
-ticked.randomId()   // Generates a UUID for use as a client-generated entity id
+<a href="#todo">           Main view
+<a href="#todo-{id}">      Detail view for a specific item
 ```
 
 ---

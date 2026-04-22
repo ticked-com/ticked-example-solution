@@ -1,12 +1,18 @@
 import { ticked } from 'ticked-solutions-sdk'
 
-// State — single-item view, use parameter defined in file pattern.tml.js (e.g. [id]) to scope to the correct entity
-const item = ticked.state(`todo.item.${ticked.view.id}`)
+// ticked.view contains the named parameters decoded from the view filename pattern.
+// For todo-[id].tml.js the platform extracts [id] from the hash and exposes it here.
+const id = ticked.view.id
+
+// State — registers a single 'todo.item' entity by its SK for fetch and change tracking.
+// item    — getter fn returning the current item or null while loading.
+// mutate  — { update, remove } (write); triggers a re-render.
+const [item, mutate] = ticked.state(`todo.item.${id}`)
 
 // Confirmed event listeners
-ticked.onEvent('todo.item-updated:1',   event => items.update(event))
-ticked.onEvent('todo.item-completed:1', event => items.update(event))
-ticked.onEvent('todo.item-deleted:1',   event => { items.remove(event); ticked.navigate('#todo') })
+ticked.onEvent('todo.item-updated:1',   event => mutate.update(event))
+ticked.onEvent('todo.item-completed:1', event => mutate.update(event))
+ticked.onEvent('todo.item-deleted:1',   event => { mutate.remove(event); ticked.navigate.to('#todo') })
 
 // Commands
 const update = context =>
@@ -21,6 +27,8 @@ const complete = () =>
 
 const remove = () =>
   ticked.sendEvent('todo.delete-item:1', { id })
+
+export { update, complete, remove }
 
 // View renderer
 export default view => {

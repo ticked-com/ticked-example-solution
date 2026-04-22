@@ -1,12 +1,14 @@
 import { ticked } from 'ticked-solutions-sdk'
 
-// State — reactive collection bound to the solution entity type, auto-scoped to current user
-const items = ticked.state('todo.item')
+// State — registers 'todo.item' for initial fetch and change tracking.
+// items   — array-like proxy (read); always reflects current state.
+// mutate  — { add, update, remove } (write); triggers a re-render.
+const [items, mutate] = ticked.state('todo.item')
 
 // Confirmed event listeners — update local state once the platform acknowledges each command
-ticked.onEvent('todo.item-created:1',   event => items.add(event))
-ticked.onEvent('todo.item-completed:1', event => items.update(event))
-ticked.onEvent('todo.item-deleted:1',   event => items.remove(event))
+ticked.onEvent('todo.item-created:1',   event => mutate.add(event))
+ticked.onEvent('todo.item-completed:1', event => mutate.update(event))
+ticked.onEvent('todo.item-deleted:1',   event => mutate.remove(event))
 
 // Commands — user intent sent to the platform; matched confirmed events drive state updates
 const add = context => {
@@ -22,6 +24,8 @@ const complete = context =>
 
 const remove = context =>
   ticked.sendEvent('todo.delete-item:1', { id: context.data })
+
+export { add, complete, remove }
 
 // View renderer
 export default view =>
