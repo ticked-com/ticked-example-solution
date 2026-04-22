@@ -3,7 +3,7 @@ import { ticked } from 'ticked-solutions-sdk'
 // State — registers 'todo.item' for initial fetch and change tracking.
 // items   — array-like proxy (read); always reflects current state.
 // mutate  — { add, update, remove } (write); any call triggers a re-render automatically.
-const [items, mutate] = ticked.entities.get('todo.item')
+const [items, mutate] = ticked.state(ticked.entities.get('todo.item'))
 
 // Confirmed event listeners — update local state once the platform acknowledges each command
 ticked.onEvent('todo.item-created:1',   event => mutate.add(event))
