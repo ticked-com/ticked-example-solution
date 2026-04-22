@@ -1,16 +1,11 @@
 import { ticked } from 'ticked-solutions-sdk'
 
-// State — registers 'todo.item' for initial fetch and change tracking.
-// items   — array-like proxy (read); always reflects current state.
-// mutate  — { add, update, remove } (write); any call triggers a re-render automatically.
 const [items, mutate] = ticked.state(ticked.entities.get('todo.item'))
 
-// Confirmed event listeners — update local state once the platform acknowledges each command
-ticked.onEvent('todo.item-created:1',   event => mutate.add(event))
-ticked.onEvent('todo.item-completed:1', event => mutate.update(event))
-ticked.onEvent('todo.item-deleted:1',   event => mutate.remove(event))
+ticked.onEvent('todo.item-created:1',   event => mutate(items => items.push(event)))
+ticked.onEvent('todo.item-completed:1', event => mutate(items => { const i = items.find(i => i.id === event.id); if (i) Object.assign(i, event) }))
+ticked.onEvent('todo.item-deleted:1',   event => mutate(items => items.splice(items.findIndex(i => i.id === event.id), 1)))
 
-// Commands — user intent sent to the platform; matched confirmed events drive state updates
 const add = context => {
   if (!context.data.title?.trim()) return
   ticked.sendEvent('todo.add-item:1', {
@@ -27,8 +22,7 @@ const remove = context =>
 
 export { add, complete, remove }
 
-// View renderer
-export default view =>
+export default () =>
   items.length === 0 ? `
     You have no todos yet. Add one below!
   ` : `
@@ -43,7 +37,7 @@ export default view =>
             <hint>Completed</hint>
           `}
         </li>
-      `)}
+      `).join('')}
     </ul>
     <section>
       <heading>Add a Todo</heading>
