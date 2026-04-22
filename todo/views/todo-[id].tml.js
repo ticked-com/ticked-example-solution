@@ -1,11 +1,7 @@
 import { ticked } from 'ticked-solutions-sdk'
 
-// Read the item id from the hash — e.g. #todo-{id} → parts[1]
-const id = ticked.navigate.parts[1]
-
-// State — single-item view, filtered from the full collection
-const items = ticked.state('todo.item')
-const item  = () => items.find(i => i.id === id)
+// State — single-item view, use parameter defined in file pattern.tml.js (e.g. [id]) to scope to the correct entity
+const item = ticked.state(`todo.item.${ticked.view.id}`)
 
 // Confirmed event listeners
 ticked.onEvent('todo.item-updated:1',   event => items.update(event))
