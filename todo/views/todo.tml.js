@@ -22,9 +22,9 @@ const remove = context =>
 
 export { add, complete, remove }
 
-export default () =>
-  items.length === 0 ? `
-    You have no todos yet. Add one below!
+export default () => `
+  ${items.length === 0 ? `
+    <empty>You have no todos yet. Add one below!</empty>
   ` : `
     <ul>
       ${items.map(item => `
@@ -39,12 +39,13 @@ export default () =>
         </li>
       `).join('')}
     </ul>
-    <section>
-      <heading>Add a Todo</heading>
-      <form onSubmit="add">
-        <field name="title"       label="Title"                  type="text" />
-        <field name="description" label="Description (optional)" type="text" />
-        <button>Add Todo</button>
-      </form>
-    </section>
-  `
+  `}
+  <section>
+    <heading>Add a Todo</heading>
+    <form onSubmit="add">
+      <field name="title"       label="Title"                  type="text" />
+      <field name="description" label="Description (optional)" type="text" />
+      <button>Add Todo</button>
+    </form>
+  </section>
+`
