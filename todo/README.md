@@ -2,8 +2,6 @@
 
 Reference solution for the Ticked platform. Demonstrates the complete solution bundle format — pure domain definition with all platform tooling supplied out-of-band. Also demonstrates the CQRS pattern: commands sent by the UI are separate, explicitly defined events from the confirmed events emitted by the agent.
 
-**This solution is 100% domain-specific.** No `package.json`, no build step, no imports, no framework. The platform provides everything at runtime.
-
 ## Structure
 
 ```
@@ -13,21 +11,21 @@ todo/
 │   └── item/
 │       └── 1.json                Todo item entity schema (user-scoped, userId is implicit PK)
 ├── events/
-│   ├── add-item/1.json            Command: user requests a new item (title, description)
-│   ├── complete-item/1.json       Command: user marks an item complete (id)
-│   ├── delete-item/1.json         Command: user deletes an item (id)
-│   ├── update-item/1.json         Command: user edits title or description (id, title?, description?)
-│   ├── item-created/1.json        Confirmed: agent created the item (id + createdAt assigned by agent)
+│   ├── item-add/1.json            Command: user requests a new item (title, description?)
+│   ├── item-complete/1.json       Command: user marks an item complete (id)
+│   ├── item-delete/1.json         Command: user deletes an item (id)
+│   ├── item-update/1.json         Command: user edits title or description (id, title?, description?)
+│   ├── item-added/1.json          Confirmed: agent created the item (id + createdAt assigned by agent)
 │   ├── item-completed/1.json      Confirmed: agent marked it complete (completedAt assigned by agent)
 │   ├── item-deleted/1.json        Confirmed: agent deleted the item
 │   └── item-updated/1.json        Confirmed: agent updated the item (updatedAt assigned by agent)
 ├── agents/
 │   └── todo-agent/
-│       ├── manifest.json          subscribes (commands) + publishes (confirmed) + writes
-│       └── handler.js             Pure domain logic — zero imports
+│       ├── manifest.json          subscribes (commands) + writes
+│       └── index.js               Agent handler using createAgent (./agent injected at bundle time)
 └── views/
-    ├── todo.tml.js              List view — add, complete, delete; navigates to detail
-    └── todo-[id].tml.js       Detail view — view, edit, complete, delete a single item
+    ├── todo.jsx                   List view — add, complete, delete; navigates to detail
+    └── todo-[id].jsx              Detail view — view, edit, complete, delete a single item
 ```
 
 ## Domain model
@@ -39,51 +37,54 @@ todo/
 
 | Event | Payload | Description |
 |-------|---------|-------------|
-| `todo.add-item:1` | `{ title, description? }` | Request a new item — agent assigns `id`, `createdAt`, `status` |
-| `todo.complete-item:1` | `{ id }` | Request completion — agent assigns `completedAt` |
-| `todo.delete-item:1` | `{ id }` | Request deletion |
-| `todo.update-item:1` | `{ id, title?, description? }` | Request edit — agent assigns `updatedAt` |
+| `todo.item-add:1` | `{ title, description? }` | Request a new item — agent assigns `id`, `createdAt`, `status` |
+| `todo.item-complete:1` | `{ id }` | Request completion — agent assigns `completedAt` |
+| `todo.item-delete:1` | `{ id }` | Request deletion |
+| `todo.item-update:1` | `{ id, title?, description? }` | Request edit — agent assigns `updatedAt` |
 
 **Confirmed events (agent → UI):**
 
 | Event | Payload | Description |
 |-------|---------|-------------|
-| `todo.item-created:1` | `{ id, title, description, status, createdAt }` | Full item state as persisted |
+| `todo.item-added:1` | `{ id, title, description, status, createdAt }` | Full item state as persisted |
 | `todo.item-completed:1` | `{ id, status, completedAt }` | Updated fields only |
 | `todo.item-deleted:1` | `{ id }` | Tombstone |
 | `todo.item-updated:1` | `{ id, title, description, status, updatedAt }` | Full item state as persisted |
 
-Commands and confirmed events have **different schemas** — commands carry only user intent; confirmed events carry agent-enriched state. Local UI state is updated only on the confirmed event, not on send.
+Commands carry only user intent. Confirmed events carry agent-enriched state. Local UI state is updated only on the confirmed event, not on send.
 
 ## Agent handler
 
-`agents/todo-agent/handler.js` exports a single `handler` function. The platform runtime injects:
+`agents/todo-agent/index.js` uses `createAgent` from `./agent` — the platform runtime injected at bundle time. Providers write against this interface; the bundler swaps `./agent` for the real platform library.
 
-| Parameter | Description |
+| Context property | Description |
 |-----------|-------------|
-| `eventType` | Versioned event type — e.g. `todo.add-item:1` |
-| `detail` | Event payload (platform metadata stripped) |
-| `user` | `{ userId }` — the authenticated user |
-| `store` | `{ get(id), put(item), remove(id), query() }` — entity store scoped to this user |
-| `emit` | `emit(eventType, payload)` — publishes a confirmed event back to EventBridge; the runtime re-attaches `_user` so the event-dispatcher routes it to the user's AppSync channel |
+| `context.detail` | Event payload (platform metadata stripped) |
+| `context.user` | `{ userId }` — the authenticated user |
+| `context.putEntity(type, item)` | Write an entity to the platform store |
+| `context.getEntity(type, id)` | Read a single entity by id |
+| `context.deleteEntity(type, id)` | Delete an entity |
+| `context.sendUserEvent(type, payload)` | Publish a confirmed event back to EventBridge + AppSync |
 
-No imports. No AWS SDK. No logging. The platform handles all of that.
+No imports needed for AWS SDK or logging — the platform handles all of that.
 
 ## Views
 
-Views are `.tml.js` files that import one binding from `ticked-solutions-sdk`. The SDK provides `ticked.state()`, `ticked.sendEvent()`, `ticked.onEvent()`, `ticked.navigate`, and `ticked.randomId()`. See the [ticked-solutions SDK reference](../README.md#ticked-solutions-sdk-api).
+Views are `.jsx` files — standard React components compiled to function bodies at bundle time. They have no `import` statements; the platform injects `React`, `ticked-ui` components, and the `ticked` runtime as globals before executing the compiled code.
 
-- `todo.tml.js` — lists all items, provides add form and complete/delete buttons, links to `#todo-{id}` for detail
-- `todo-[id].tml.js` — shows a single item by id from `ticked.navigate.parts[1]`; provides edit form and complete/delete actions
+- `todo.jsx` — lists all items; provides add form and complete/delete buttons; links to the detail view
+- `todo-[id].jsx` — shows a single item fetched via `ticked.entities.fetch`; provides edit form and complete/delete actions; navigates back to the list on delete
+
+See the [ticked-solutions SDK reference](../README.md#solution-api-reference) for the full `ticked` API.
 
 ## Bundling and publishing
 
-Use [`ticked-tools`](https://github.com/ticked/ticked-tools) from the `ticked-tools` repo:
+Use [`ticked-tools`](https://github.com/ticked-com/ticked-tools) from the `ticked-tools` repo:
 
 ```bash
 # Bundle only:
 node scripts/bundle-solution.js /path/to/ticked-solutions/todo
-# Produces: /path/to/ticked-solutions/todo/dist/todo-2.0.0.zip
+# Produces: /path/to/ticked-solutions/todo/dist/todo-{version}.zip
 
 # Bundle + publish in one step:
 node provider/publish-solution.js /path/to/ticked-solutions/todo

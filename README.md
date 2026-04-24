@@ -1,6 +1,6 @@
 # ticked-solutions
 
-Ticked-provided solution definitions published to the Ticked platform. Each subdirectory is a complete, self-contained solution bundle — pure domain logic with no platform tooling or build steps required.
+Ticked-provided solution definitions published to the Ticked platform. Each subdirectory is a complete, self-contained solution bundle — pure domain logic with no platform tooling or build steps.
 
 Ticked acts as its own first provider. These solutions serve as reference implementations for third-party providers building on the platform.
 
@@ -25,204 +25,178 @@ Create a new subdirectory following the standard solution structure:
 │       └── 1.json                JSON Schema event definition
 ├── agents/
 │   └── {agent}/
-│       ├── index.js               Pure domain logic — zero imports
-│       └── manifest.json          subscribes declarations
+│       ├── index.js               Agent handler using createAgent (platform-injected at bundle time)
+│       └── manifest.json          subscribes + writes declarations
 └── views/
-    └── {view}.tml.js              View template (TML — Ticked Markup Language)
+    └── {view}.jsx                 View — React JSX component (compiled at bundle time)
 ```
 
-No `package.json`, no build step, no imports. The platform provides all runtime services.
+No `package.json`, no build step. The bundler compiles views and injects the platform runtime. Everything else — identity, routing, persistence, WebSocket push — is provided at runtime by the platform.
 
 ---
 
-## ticked-solutions-sdk API
+## Solution API reference
 
-Views are written as `.tml.js` files and import one binding from the SDK. Everything else — user identity, event routing, persistence — is provided by the platform.
+Views are React JSX components. The platform injects three globals before the compiled view code runs:
 
-### State
+| Global | Contents |
+|--------|----------|
+| `window.React` | The platform React instance — share the same reconciler as the shell |
+| `window.TickedUI` | All `ticked-ui` components available to views |
+| `window.ticked` | The solution runtime — `entities`, `sendEvent`, `onEvent`, `view`, `navigate` |
 
-`ticked.state` is the single state API. Pass a plain value for local reactive state, or wrap `ticked.entities.get(...)` to bind to platform entity data.
-
-**Local state:**
-
-```js
-const [getValue, setValue] = ticked.state(false)
-
-setValue(true)                  // direct assignment
-setValue(prev => !prev)         // updater function
-const current = getValue()      // read current value
-```
-
-**Entity collection** (all items for the current user):
+The bundler strips `import` statements from view source — imports are not needed. The preamble that the compiler injects makes every hook and component directly available:
 
 ```js
-const [items, mutate] = ticked.state(ticked.entities.get('namespace.entityType'))
+// Available without import in every view file:
+useState, useEffect, useCallback, useRef, useMemo   // React hooks
+List, ListItem, Button, Form, FieldGroup, TextField, Link, Alert  // ticked-ui
+ticked                                               // solution runtime
 ```
 
-| | Description |
-|---|---|
-| `items.length` | Number of items currently in state |
-| `items.map(fn)` / `items.find(fn)` / `items.filter(fn)` | Standard array iteration — always reads current state |
-| `mutate.add(event)` | Appends the event payload as a new item |
-| `mutate.update(event)` | Replaces the item matching `event.id` with the updated payload |
-| `mutate.remove(event)` | Removes the item matching `event.id` |
-
-Any call to a `mutate` method triggers a re-render automatically.
-
-**Entity single item** (one record by its SK, typically from `ticked.view`):
+### ticked.entities
 
 ```js
-const [item, mutate] = ticked.state(ticked.entities.get(`namespace.entityType.${ticked.view.id}`))
+ticked.entities.fetch(entityRef)   // → Promise<item[] | item>
 ```
 
-| | Description |
-|---|---|
-| `item()` | Returns the current item object, or `null` while loading |
-| `mutate.update(data)` | Merges `data` into the item |
-| `mutate.remove()` | Clears the item from state |
+Fetches entity data for the current user. Returns a Promise — use inside `useEffect`.
 
-`ticked.entities.get(ref)` returns a descriptor — it does not fetch data itself. The platform fetches initial data when the view loads; `ticked.state` wires it up.
-
-### CQRS — commands and confirmed events
-
-Each interaction involves two **separate, explicitly defined events** — a command sent by the UI and a confirmed event emitted by the agent. They are independent event types with their own schemas; the relationship between them is domain logic, not a platform naming convention.
-
-| Role | Who sends it | Schema owner | Example |
-|------|-------------|--------------|---------|
-| **Command** | UI → EventBridge → agent | Provider defines in `events/` | `todo.item-add:1` |
-| **Confirmed event** | Agent → EventBridge → UI | Provider defines in `events/` | `todo.item-added:1` |
-
-Commands and confirmed events may carry **different payloads**. For example:
-- `todo.item-add:1` (command): `{ title, description }` — only what the user provided; no id
-- `todo.item-added:1` (confirmed): `{ id, title, description, status, createdAt }` — enriched by the agent
-
-Never update local state in the action handler. Wait for the confirmed event:
+- `'namespace.entityType'` — fetches the full collection; resolves to an array
+- `'namespace.entityType.{sk}'` — fetches a single item by sort key; resolves to the item object
 
 ```js
-const [items, mutate] = ticked.state(ticked.entities.get('todo.item'))
+// Collection
+useEffect(() => {
+  ticked.entities.fetch('todo.item').then(data => setItems(data ?? []))
+}, [])
 
-// Send a command — the UI does not know what the agent will set on the item
-ticked.sendEvent('todo.item-add:1', { title: 'Buy milk' })
-
-// Update local state only when the agent confirms — with the full enriched payload
-ticked.onEvent('todo.item-added:1', event => mutate.add(event))
+// Single item
+useEffect(() => {
+  ticked.entities.fetch(`todo.item.${id}`).then(data => setItem(data))
+}, [])
 ```
 
-The agent manifest declares which command events it subscribes to:
-
-```json
-{
-  "subscribes": ["todo.item-add:1"]
-}
-```
-
-### Events
+### ticked.sendEvent
 
 ```js
 ticked.sendEvent(eventType, detail)
 ```
-Sends a command event to the platform event bus. The platform injects the current user context — providers never include user identity in the detail payload.  
-Format: `'namespace.event-name:version'` e.g. `'todo.add-item:1'`
+
+Sends a command event to the platform event bus. The platform injects the current user context — never include user identity in the detail payload.
+
+Format: `'namespace.event-name:version'` e.g. `'todo.item-add:1'`
+
+### ticked.onEvent
 
 ```js
 ticked.onEvent(eventType, handler)
 ```
-Registers a listener for confirmed events delivered via AppSync after the agent has processed a command.
 
-### Actions
-
-Local functions bound to `onSubmit` on `<form>` or `onClick` on `<button>` elements. Each receives a `context` argument. Named exports from the view module are automatically wired as actions by the platform renderer.
-
-| Trigger | `context.data` value |
-|---------|----------------------|
-| `<form onSubmit="add">` | Object of field values keyed by `name` e.g. `{ title, description }` |
-| `<button onClick="remove" data="{id}">` | The value of the `data` attribute e.g. the item id string |
+Subscribes to a confirmed event delivered via AppSync after the agent has processed a command. Call at component top level — not inside `useEffect` or a callback. Mirrors the platform's `onEvent` pattern: the handler is always the latest closure, the subscription is registered once, and it cleans up automatically on unmount.
 
 ```js
-const add = context => { /* context.data = { title, description } */ }
-
-export { add, complete, remove }   // named exports = available actions
-export default view => `...`       // default export = view renderer
+ticked.onEvent('todo.item-added:1', detail =>
+  setItems(prev => [...prev, detail])
+)
 ```
 
-### Navigation and view parameters
+The `handler` receives the event `detail` payload directly — not the full event envelope.
 
-Hash routing is file-system driven — the filename encodes the route pattern. Parameters in `[brackets]` are extracted from the hash and exposed via `ticked.view`:
+### ticked.view
+
+Named parameters extracted from the view filename pattern. Parameters in `[brackets]` in the filename become properties of `ticked.view`:
 
 ```
-views/
-  todo.tml.js          →  #todo
-  todo-[id].tml.js     →  #todo-{id}   →  ticked.view.id = '{id}'
+views/todo-[id].jsx   →  ticked.view.id = '{id from the URL}'
 ```
+
+### ticked.navigate
 
 ```js
-ticked.view.id          // Named param extracted from the hash; name matches [bracket] in filename
-ticked.navigate.to('#todo')  // Programmatic navigation e.g. after delete
-```
-
-TML link elements navigate declaratively:
-
-```
-<a href="#todo">           Main view
-<a href="#todo-{id}">      Detail view for a specific item
+ticked.navigate.to(viewId)   // Navigate to another view in this solution
 ```
 
 ---
 
-## TML tag reference
+## CQRS — commands and confirmed events
 
-Views are content-only — the platform provides the page shell, sidebar, and title. The following tags are supported and each maps to a `ticked-ui` component or semantic HTML element.
+Each interaction involves two **separate, explicitly defined events** — a command sent by the UI and a confirmed event emitted by the agent. They have independent schemas; the relationship between them is domain logic, not a platform convention.
 
-### Layout
+| Role | Who sends it | Example |
+|------|-------------|---------|
+| **Command** | UI → EventBridge → agent | `todo.item-add:1` |
+| **Confirmed event** | Agent → EventBridge → UI | `todo.item-added:1` |
 
-| Tag | Renders as | Description |
-|-----|-----------|-------------|
-| `<section>` | `<section>` | A content section within the view |
-| `<row>` | `<div className="tk-row">` | Horizontal arrangement of children |
-| `<stack>` | `<div className="tk-stack">` | Vertical arrangement of children |
+Commands carry only user intent. Confirmed events carry agent-enriched state (assigned `id`, `createdAt`, etc.). **Never update local state on send — update on the confirmed event:**
 
-### Typography
+```js
+// Send a command — the agent assigns id and createdAt
+ticked.sendEvent('todo.item-add:1', { title: 'Buy milk' })
 
-| Tag | Renders as | Description |
-|-----|-----------|-------------|
-| `<heading>` | `<h2>` | Sub-heading within a section |
-| `<text>` | `<p>` | Body text paragraph |
-| `<label>` | `<span>` | Inline text, e.g. an item title in a list |
-| `<hint>` | `<span>` | Secondary / muted inline text |
-| `<empty>` | `<p>` | Empty-state placeholder — shown when a list has no items |
+// Update state only when the agent confirms, with the full enriched payload
+ticked.onEvent('todo.item-added:1', detail =>
+  setItems(prev => [...prev, detail])
+)
+```
 
-### Collections
+---
 
-| Tag | Attributes | Renders as | Description |
-|-----|-----------|-----------|-------------|
-| `<list>` | — | `List` (ticked-ui) | Container for a set of items |
-| `<item>` | `key="{id}"` | `ListItem` (ticked-ui) | A single item within a `<list>` — `key` must be unique |
+## View filename → route mapping
 
-### Navigation
+Filenames encode the route pattern. Parameters in `[brackets]` are extracted from the hash and exposed via `ticked.view`:
 
-| Tag | Attributes | Renders as | Description |
-|-----|-----------|-----------|-------------|
-| `<link>` | `to="{hash}"` | `Link` (ticked-ui) | Declarative hash navigation, e.g. `to="#todo-{id}"` |
-| `<a>` | `href="{hash}"` | `Link` (ticked-ui) | Equivalent to `<link>` — prefer `<link>` in TML |
+```
+views/todo.jsx          →  hash: #todo
+views/todo-[id].jsx     →  hash: #todo-{id}   →  ticked.view.id = '{id}'
+```
 
-### Actions and forms
+Navigate between views with `ticked.navigate.to('todo')` or use a `Link` component:
 
-| Tag | Attributes | Renders as | Description |
-|-----|-----------|-----------|-------------|
-| `<button>` | `action="{name}"` `data="{value}"` | `Button` (ticked-ui, `type="button"`) | Calls the named action; `context.data` = `data` attribute value |
-| `<button>` | _(no action)_ | `Button` (ticked-ui, `type="submit"`) | Submits the enclosing `<form>` |
-| `<form>` | `action="{name}"` | `Form` (ticked-ui) | On submit, collects field values and calls the named action; `context.data` = `{ fieldName: value, … }` |
-| `<field>` | `name` `type` `label` `placeholder` `value` | `TextField` (ticked-ui) | A form input; `type` defaults to `text`; supports `text` and `checkbox` |
+```jsx
+<Link href="#todo">Back to list</Link>
+<Link href={`#todo-${item.id}`}>{item.title}</Link>
+```
 
-### Unrecognised tags
+---
 
-Any tag not listed above is rendered as `<div className="tk-{tag}">` so it will not break the view but will have no built-in styling.
+## ticked-ui components
+
+These components are available in every view without import:
+
+| Component | Description |
+|-----------|-------------|
+| `<List>` | Container for a list of items |
+| `<ListItem key={...}>` | A single item within a `<List>` — `key` must be unique |
+| `<Button type="button" onClick={...}>` | Action button |
+| `<Button type="submit">` | Form submit button |
+| `<Form onSubmit={...}>` | Form wrapper |
+| `<FieldGroup>` | Groups related fields (platform lays them out) |
+| `<TextField name label type defaultValue>` | Text input; `type` defaults to `text` |
+| `<Link href={...}>` | Navigation link |
+| `<Alert>` | Message demanding attention |
+
+---
+
+## CSS utility classes
+
+Platform-provided classes for common view patterns:
+
+| Class | Use |
+|-------|-----|
+| `tk-section` | A content section within the view |
+| `tk-row` | Horizontal arrangement of children |
+| `tk-heading` | Sub-heading (`<h2>`) |
+| `tk-text` | Body paragraph (`<p>`) |
+| `tk-hint` | Secondary / muted inline text (`<span>`) |
+| `tk-empty` | Empty-state placeholder |
+| `tk-loading` | Loading placeholder |
 
 ---
 
 ## Bundling and publishing
 
-Use [`ticked-tools`](https://github.com/ticked/ticked-tools) to bundle and publish solutions:
+Use [`ticked-tools`](https://github.com/ticked-com/ticked-tools) to bundle and publish solutions:
 
 ```bash
 # From the ticked-tools repo:
@@ -231,5 +205,7 @@ node scripts/bundle-solution.js /path/to/ticked-solutions/todo
 # Or bundle + publish in one step:
 node provider/publish-solution.js /path/to/ticked-solutions/todo
 ```
+
+The bundler compiles each `.jsx` view via Babel, injects the platform preamble, and stores the compiled function body in the zip. No JSX or React knowledge required at runtime — views execute as pre-compiled function bodies.
 
 See the ticked-tools `provider/README.md` for setup and full usage.
