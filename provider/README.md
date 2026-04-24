@@ -93,11 +93,8 @@ The solution will appear in the catalogue at `ticked.com/solutions`.
 
 ## Troubleshooting
 
-**403 Forbidden — "provider_admin access required"**
-Your token is for a regular user account, not a provider account. Make sure you are signed in with your provider account.
-
-**403 Forbidden — "not authorised for app namespace"**
-Your provider account is not authorised for the solution namespace in `manifest.json`. Contact the platform operator to update your allowed namespaces.
+**403 Forbidden — "not authorised as a provider"**
+Your token is for a regular user account, not a provider account. Make sure you are signed in with your provider account at `ticked.com/provider/signin`.
 
 **500 error during publish**
 Check CloudWatch Logs for the control plane Lambda (`/aws/lambda/ticked-ControlPlane-*`). Common causes:
@@ -115,9 +112,11 @@ my-solution/
 ├── entities/{name}/1.json     JSON Schema for each entity type
 ├── events/{name}/1.json       JSON Schema for each event type
 ├── agents/{name}/
-│   ├── handler.js             Agent Lambda (zero-import, platform-injected context)
+│   ├── index.js               Agent handler using createAgent (platform-injected at bundle time)
 │   └── manifest.json          subscribes + writes declarations
-└── views/{name}.js            View template files
+└── views/{name}.jsx           View files — React JSX components (compiled at bundle time)
 ```
+
+Views are React JSX components. The bundler compiles each `.jsx` file via Babel and stores the compiled function body in the zip — no JSX runtime is needed at deploy time. The platform injects React, ticked-ui components, and the solution runtime (`ticked`) as globals before executing the compiled view code.
 
 See the `ticked-solutions` repo for reference implementations.

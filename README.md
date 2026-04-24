@@ -1,13 +1,14 @@
 # ticked-tools
 
-Tooling shared between the Ticked platform and solution providers. Gives providers everything they need to bundle, test, and publish solutions without needing the platform repository.
+Tooling shared between the Ticked platform and solution providers. Gives providers everything they need to bundle, compile, and publish solutions without needing the platform repository.
 
 ## Contents
 
 ```
 ticked-tools/
 ├── scripts/
-│   └── bundle-solution.js     Auto-discovers and bundles a solution directory → zip
+│   ├── bundle-solution.js     Auto-discovers, compiles, and bundles a solution directory → zip
+│   └── compile-view.js        Compiles a .jsx view file to a pre-built function body string
 ├── runtime/
 │   └── agent-runtime.js       Platform Lambda wrapper injected into agent zips at bundle time
 └── provider/
