@@ -7,11 +7,5 @@
     "todo.delete-item:1",
     "todo.update-item:1"
   ],
-  "publishes": [
-    "todo.item-created:1",
-    "todo.item-completed:1",
-    "todo.item-deleted:1",
-    "todo.item-updated:1"
-  ],
   "writes": ["todo.item"]
 }
