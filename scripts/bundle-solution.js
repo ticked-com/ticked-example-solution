@@ -32,6 +32,7 @@
 const path = require('path');
 const fs   = require('fs');
 const AdmZip = require('adm-zip');
+const { compileView } = require('./compile-view');
 
 // ── CLI args ─────────────────────────────────────────────────────────────────
 
@@ -151,20 +152,21 @@ if (fs.existsSync(agentsDir)) {
   }
 }
 
-// ── discover views ────────────────────────────────────────────────────────────
+// ── discover and compile views ────────────────────────────────────────────────
 
 const views = [];
 const viewsDir = path.join(SOLUTION_DIR, 'views');
 if (fs.existsSync(viewsDir)) {
   for (const file of fs.readdirSync(viewsDir)) {
-    if (!file.endsWith('.js')) continue;
-    const viewName = file.replace(/\.js$/, '');
-    views.push({
-      name: viewName,
-      file: `views/${file}`,
-      sourcePath: path.join(viewsDir, file),
-    });
-    console.log(`  View: ${viewName}`);
+    if (!file.endsWith('.jsx') && !file.endsWith('.js')) continue;
+    const viewName = file.replace(/\.jsx?$/, '');
+    const sourcePath = path.join(viewsDir, file);
+    const source = fs.readFileSync(sourcePath, 'utf8');
+    const compiled = compileView(source, file);
+    // Store compiled view as .js in the bundle (runtime-ready function body)
+    const compiledFile = `views/${viewName}.js`;
+    views.push({ name: viewName, file: compiledFile, compiledSource: compiled });
+    console.log(`  View: ${viewName} (compiled from ${file})`);
   }
 }
 
@@ -184,7 +186,7 @@ bundleZip.addFile('manifest.json', Buffer.from(JSON.stringify(bundleManifest, nu
 for (const et of eventTypes)  bundleZip.addFile(et.schemaFile,  fs.readFileSync(et.sourcePath));
 for (const ent of entityTypes) bundleZip.addFile(ent.schemaFile, fs.readFileSync(ent.sourcePath));
 for (const agent of agents)   bundleZip.addLocalFile(agent.agentZipPath, 'agents');
-for (const view of views)     bundleZip.addLocalFile(view.sourcePath, 'views');
+for (const view of views)     bundleZip.addFile(view.file, Buffer.from(view.compiledSource, 'utf8'));
 
 const bundleName = `${solutionId}-${version}.zip`;
 const bundlePath = path.join(OUT_DIR, bundleName);
