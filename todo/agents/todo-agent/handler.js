@@ -3,65 +3,59 @@
 /**
  * Todo agent handler.
  *
- * Pure domain logic — no imports. The platform runtime provides:
- *   eventType  — the event type string (e.g. 'todo.add-item:1')
- *   detail     — the event payload (without platform metadata)
- *   user       — { userId } of the user who sent the command
- *   store      — { get(id), put(item), remove(id), query() } scoped to this user's todo items
- *   emit       — emit(eventType, payload) — publishes a confirmed event back to EventBridge;
- *                the runtime attaches _user so the event-dispatcher routes it to AppSync
+ * Uses the platform agent library (injected as ./agent at bundle time).
+ * Providers develop against a local stub; the bundler swaps it for the real lib.
  *
- * Commands received → Confirmed events emitted:
- *   todo.add-item:1      → todo.item-created:1   (enriched: id, status, createdAt added by agent)
- *   todo.complete-item:1 → todo.item-completed:1  (enriched: status, completedAt added by agent)
- *   todo.delete-item:1   → todo.item-deleted:1
- *   todo.update-item:1   → todo.item-updated:1   (enriched: updatedAt added by agent)
+ * context.detail   — domain payload from the event
+ * context.user     — { userId } of the user who sent the command
+ * context.putEntity / getEntity / deleteEntity / queryEntities — DynamoDB store
+ * context.sendUserEvent — publishes a confirmed event back to EventBridge + AppSync
  */
-exports.handler = async ({ eventType, detail, user, store, emit }) => {
-  if (eventType === 'todo.add-item:1') {
-    const item = {
-      id: crypto.randomUUID(),
-      title: detail.title,
-      description: detail.description || '',
-      status: 'pending',
-      createdAt: new Date().toISOString(),
-    };
-    await store.put(item);
-    await emit('todo.item-created:1', item);
-    return;
-  }
 
-  if (eventType === 'todo.complete-item:1') {
-    const item = await store.get(detail.id);
-    if (!item) return;
-    const updated = { ...item, status: 'completed', completedAt: new Date().toISOString() };
-    await store.put(updated);
-    await emit('todo.item-completed:1', { id: updated.id, status: updated.status, completedAt: updated.completedAt });
-    return;
-  }
+const { createAgent } = require('./agent');
 
-  if (eventType === 'todo.delete-item:1') {
-    await store.remove(detail.id);
-    await emit('todo.item-deleted:1', { id: detail.id });
-    return;
-  }
+const agent = createAgent({ name: 'todo-agent' });
 
-  if (eventType === 'todo.update-item:1') {
-    const item = await store.get(detail.id);
-    if (!item) return;
-    const updated = {
-      ...item,
-      title:       detail.title       !== undefined ? detail.title       : item.title,
-      description: detail.description !== undefined ? detail.description : item.description,
-      updatedAt:   new Date().toISOString(),
-    };
-    await store.put(updated);
-    await emit('todo.item-updated:1', {
-      id:          updated.id,
-      title:       updated.title,
-      description: updated.description,
-      status:      updated.status,
-      updatedAt:   updated.updatedAt,
-    });
-  }
-};
+agent.on('todo.add-item:1', async (context) => {
+  const item = {
+    id: crypto.randomUUID(),
+    title: context.detail.title,
+    description: context.detail.description || '',
+    status: 'pending',
+    createdAt: new Date().toISOString(),
+  };
+  await context.putEntity('todo.item', item);
+  await context.sendUserEvent('todo.item-created:1', item);
+});
+
+agent.on('todo.complete-item:1', async (context) => {
+  const item = await context.getEntity('todo.item', context.detail.id);
+  if (!item) return;
+  const updated = { ...item, status: 'completed', completedAt: new Date().toISOString() };
+  await context.putEntity('todo.item', updated);
+  await context.sendUserEvent('todo.item-completed:1', {
+    id: updated.id, status: updated.status, completedAt: updated.completedAt,
+  });
+});
+
+agent.on('todo.delete-item:1', async (context) => {
+  await context.deleteEntity('todo.item', context.detail.id);
+  await context.sendUserEvent('todo.item-deleted:1', { id: context.detail.id });
+});
+
+agent.on('todo.update-item:1', async (context) => {
+  const item = await context.getEntity('todo.item', context.detail.id);
+  if (!item) return;
+  const updated = {
+    ...item,
+    title:       context.detail.title       !== undefined ? context.detail.title       : item.title,
+    description: context.detail.description !== undefined ? context.detail.description : item.description,
+  };
+  await context.putEntity('todo.item', updated);
+  await context.sendUserEvent('todo.item-updated:1', {
+    id: updated.id, title: updated.title, description: updated.description,
+    status: updated.status, updatedAt: updated.updatedAt,
+  });
+});
+
+module.exports = { handler: agent.handler };
