@@ -17,6 +17,8 @@ const { createAgent } = require('./agent');
 const agent = createAgent({ name: 'todo-agent' });
 
 agent.on('todo.add-item:1', async (context) => {
+  console.log(JSON.stringify(context.detail));
+  console.log(JSON.stringify(context));
   const item = {
     id: crypto.randomUUID(),
     title: context.detail.title,
