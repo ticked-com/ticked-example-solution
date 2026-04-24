@@ -25,8 +25,8 @@ Create a new subdirectory following the standard solution structure:
 │       └── 1.json                JSON Schema event definition
 ├── agents/
 │   └── {agent}/
-│       ├── handler.js             Pure domain logic — zero imports
-│       └── manifest.json          subscribes + writes declarations
+│       ├── index.js               Pure domain logic — zero imports
+│       └── manifest.json          subscribes declarations
 └── views/
     └── {view}.tml.js              View template (TML — Ticked Markup Language)
 ```
@@ -89,12 +89,12 @@ Each interaction involves two **separate, explicitly defined events** — a comm
 
 | Role | Who sends it | Schema owner | Example |
 |------|-------------|--------------|---------|
-| **Command** | UI → EventBridge → agent | Provider defines in `events/` | `todo.add-item:1` |
-| **Confirmed event** | Agent → EventBridge → UI | Provider defines in `events/` | `todo.item-created:1` |
+| **Command** | UI → EventBridge → agent | Provider defines in `events/` | `todo.item-add:1` |
+| **Confirmed event** | Agent → EventBridge → UI | Provider defines in `events/` | `todo.item-added:1` |
 
 Commands and confirmed events may carry **different payloads**. For example:
-- `todo.add-item:1` (command): `{ title, description }` — only what the user provided; no id
-- `todo.item-created:1` (confirmed): `{ id, title, description, status, createdAt }` — enriched by the agent
+- `todo.item-add:1` (command): `{ title, description }` — only what the user provided; no id
+- `todo.item-added:1` (confirmed): `{ id, title, description, status, createdAt }` — enriched by the agent
 
 Never update local state in the action handler. Wait for the confirmed event:
 
@@ -102,18 +102,17 @@ Never update local state in the action handler. Wait for the confirmed event:
 const [items, mutate] = ticked.state(ticked.entities.get('todo.item'))
 
 // Send a command — the UI does not know what the agent will set on the item
-ticked.sendEvent('todo.add-item:1', { title: 'Buy milk' })
+ticked.sendEvent('todo.item-add:1', { title: 'Buy milk' })
 
 // Update local state only when the agent confirms — with the full enriched payload
-ticked.onEvent('todo.item-created:1', event => mutate.add(event))
+ticked.onEvent('todo.item-added:1', event => mutate.add(event))
 ```
 
-The agent manifest declares both sides:
+The agent manifest declares which command events it subscribes to:
 
 ```json
 {
-  "subscribes": ["todo.add-item:1"],
-  "publishes":  ["todo.item-created:1"]
+  "subscribes": ["todo.item-add:1"]
 }
 ```
 
@@ -167,6 +166,57 @@ TML link elements navigate declaratively:
 <a href="#todo">           Main view
 <a href="#todo-{id}">      Detail view for a specific item
 ```
+
+---
+
+## TML tag reference
+
+Views are content-only — the platform provides the page shell, sidebar, and title. The following tags are supported and each maps to a `ticked-ui` component or semantic HTML element.
+
+### Layout
+
+| Tag | Renders as | Description |
+|-----|-----------|-------------|
+| `<section>` | `<section>` | A content section within the view |
+| `<row>` | `<div className="tk-row">` | Horizontal arrangement of children |
+| `<stack>` | `<div className="tk-stack">` | Vertical arrangement of children |
+
+### Typography
+
+| Tag | Renders as | Description |
+|-----|-----------|-------------|
+| `<heading>` | `<h2>` | Sub-heading within a section |
+| `<text>` | `<p>` | Body text paragraph |
+| `<label>` | `<span>` | Inline text, e.g. an item title in a list |
+| `<hint>` | `<span>` | Secondary / muted inline text |
+| `<empty>` | `<p>` | Empty-state placeholder — shown when a list has no items |
+
+### Collections
+
+| Tag | Attributes | Renders as | Description |
+|-----|-----------|-----------|-------------|
+| `<list>` | — | `List` (ticked-ui) | Container for a set of items |
+| `<item>` | `key="{id}"` | `ListItem` (ticked-ui) | A single item within a `<list>` — `key` must be unique |
+
+### Navigation
+
+| Tag | Attributes | Renders as | Description |
+|-----|-----------|-----------|-------------|
+| `<link>` | `to="{hash}"` | `Link` (ticked-ui) | Declarative hash navigation, e.g. `to="#todo-{id}"` |
+| `<a>` | `href="{hash}"` | `Link` (ticked-ui) | Equivalent to `<link>` — prefer `<link>` in TML |
+
+### Actions and forms
+
+| Tag | Attributes | Renders as | Description |
+|-----|-----------|-----------|-------------|
+| `<button>` | `action="{name}"` `data="{value}"` | `Button` (ticked-ui, `type="button"`) | Calls the named action; `context.data` = `data` attribute value |
+| `<button>` | _(no action)_ | `Button` (ticked-ui, `type="submit"`) | Submits the enclosing `<form>` |
+| `<form>` | `action="{name}"` | `Form` (ticked-ui) | On submit, collects field values and calls the named action; `context.data` = `{ fieldName: value, … }` |
+| `<field>` | `name` `type` `label` `placeholder` `value` | `TextField` (ticked-ui) | A form input; `type` defaults to `text`; supports `text` and `checkbox` |
+
+### Unrecognised tags
+
+Any tag not listed above is rendered as `<div className="tk-{tag}">` so it will not break the view but will have no built-in styling.
 
 ---
 
