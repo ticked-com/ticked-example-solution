@@ -2,15 +2,29 @@ import { ticked } from 'ticked-solutions-sdk'
 
 const [items, mutate] = ticked.state(ticked.entities.get('todo.item'))
 
-ticked.onEvent('todo.item-added:1', item => mutate(items => items.push(item)))
+ticked.onEvent('todo.item-added:1', detail => {
+  console.log('Received item-added event with detail')
+  console.log(JSON.stringify(detail))
+  mutate(items => items.push(detail))})
 
-ticked.onEvent('todo.item-completed:1', detail => mutate(items => {
-  const item = items.find(i => i.id === detail.id)
-  if (item) { item.status = 'completed'; item.completedAt = detail.completedAt }
-}))
+ticked.onEvent('todo.item-completed:1', detail => {
+  console.log('Received item-completed event with detail')
+  console.log(JSON.stringify(detail))
+  mutate(items => {
+    const item = items.find(i => i.id === detail.id)
+    if (item) { item.status = 'completed'; item.completedAt = detail.completedAt }
+  })
+})
 
 ticked.onEvent('todo.item-deleted:1', detail => mutate(items => {
-  items.splice(items.findIndex(i => i.id === detail.id), 1)
+  const index = items.findIndex(i => i.id === detail.id)
+  console.log('Received item-deleted event with detail')
+  console.log(JSON.stringify(detail))
+
+  console.log('Deleting item at index', index + ' with id', detail.id + ' from items', items.map(i => i.id).join(', '))
+  if (index !== -1) {
+    items.splice(index, 1)
+  }
 }))
 
 const add = context => {
