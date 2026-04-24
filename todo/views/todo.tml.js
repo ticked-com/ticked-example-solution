@@ -8,17 +8,16 @@ ticked.onEvent('todo.item-created:1',
 
 ticked.onEvent('todo.item-completed:1', 
   event => mutate(items => { 
-    const i = items.find(i => i.id === event.id);
+    const i = items.find(i => i.id === event.detail.id);
     if (i) {
       i.status = 'completed';
     }
   })
 )
+
 ticked.onEvent('todo.item-deleted:1',   
   event => mutate(items => {
-    console.log(JSON.stringify(items))
-    console.log(JSON.stringify(event))
-    items.splice(items.findIndex(i => i.id === event.id), 1)
+    items.splice(items.findIndex(i => i.id === event.detail.id), 1)
   })
 )
 
