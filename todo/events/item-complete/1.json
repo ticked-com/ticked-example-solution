@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://schema.ticked.io/events/todo.complete-item/1",
-  "title": "CompleteItem",
+  "$id": "https://schema.ticked.io/events/todo.item-complete/1",
+  "title": "ItemComplete",
   "description": "User requests a to-do item be marked as completed.",
   "type": "object",
   "required": ["id"],

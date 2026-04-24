@@ -2,24 +2,16 @@ import { ticked } from 'ticked-solutions-sdk'
 
 const [items, mutate] = ticked.state(ticked.entities.get('todo.item'))
 
-ticked.onEvent('todo.item-created:1',   
-  event => mutate(items => items.push(event))
-)
+ticked.onEvent('todo.item-created:1', item => mutate(items => items.push(item)))
 
-ticked.onEvent('todo.item-completed:1', 
-  event => mutate(items => { 
-    const i = items.find(i => i.id === event.detail.id);
-    if (i) {
-      i.status = 'completed';
-    }
-  })
-)
+ticked.onEvent('todo.item-completed:1', detail => mutate(items => {
+  const item = items.find(i => i.id === detail.id)
+  if (item) { item.status = 'completed'; item.completedAt = detail.completedAt }
+}))
 
-ticked.onEvent('todo.item-deleted:1',   
-  event => mutate(items => {
-    items.splice(items.findIndex(i => i.id === event.detail.id), 1)
-  })
-)
+ticked.onEvent('todo.item-deleted:1', detail => mutate(items => {
+  items.splice(items.findIndex(i => i.id === detail.id), 1)
+}))
 
 const add = context => {
   if (!context.data.title?.trim()) return
@@ -41,19 +33,23 @@ export default () => `
   ${items.length === 0 ? `
     <empty>You have no todos yet. Add one below!</empty>
   ` : `
-    <ul>
+    <list>
       ${items.map(item => `
-        <li key="${item.id}">
-          <a href="#todo-${item.id}">${item.title}</a>
-          ${item.status === 'pending' ? `
-            <button onClick="complete" data="${item.id}">Complete</button>
-            <button onClick="remove"   data="${item.id}">Delete</button>
-          ` : `
-            <hint>Completed</hint>
-          `}
-        </li>
+        <item key="${item.id}">
+          <row>
+            <a href="#todo-${item.id}">${item.title}</a>
+            ${item.description ? `<hint>${item.description}</hint>` : ''}
+            <hint>${item.status}</hint>
+          </row>
+          <row>
+            ${item.status === 'pending' ? `
+              <button onClick="complete" data="${item.id}">Complete</button>
+            ` : ''}
+            <button onClick="remove" data="${item.id}">Delete</button>
+          </row>
+        </item>
       `).join('')}
-    </ul>
+    </list>
   `}
   <section>
     <heading>Add a Todo</heading>

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://schema.ticked.io/events/todo.delete-item/1",
-  "title": "DeleteItem",
+  "$id": "https://schema.ticked.io/events/todo.item-delete/1",
+  "title": "ItemDelete",
   "description": "User requests a to-do item be permanently deleted.",
   "type": "object",
   "required": ["id"],
