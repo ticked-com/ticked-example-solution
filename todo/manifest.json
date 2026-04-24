@@ -1,7 +1,7 @@
 {
   "name": "Todo",
   "namespace": "todo",
-  "version": "2.2.1",
+  "version": "2.2.3",
   "description": "Simple to-do list application — reference implementation for the Ticked platform",
   "providerId": "ticked",
   "main-nav-item": {
