@@ -2,9 +2,25 @@ import { ticked } from 'ticked-solutions-sdk'
 
 const [items, mutate] = ticked.state(ticked.entities.get('todo.item'))
 
-ticked.onEvent('todo.item-created:1',   event => mutate(items => items.push(event)))
-ticked.onEvent('todo.item-completed:1', event => mutate(items => { const i = items.find(i => i.id === event.id); if (i) Object.assign(i, event) }))
-ticked.onEvent('todo.item-deleted:1',   event => mutate(items => items.splice(items.findIndex(i => i.id === event.id), 1)))
+ticked.onEvent('todo.item-created:1',   
+  event => mutate(items => items.push(event))
+)
+
+ticked.onEvent('todo.item-completed:1', 
+  event => mutate(items => { 
+    const i = items.find(i => i.id === event.id);
+    if (i) {
+      i.status = 'completed';
+    }
+  })
+)
+ticked.onEvent('todo.item-deleted:1',   
+  event => mutate(items => {
+    console.log(JSON.stringify(items))
+    console.log(JSON.stringify(event))
+    items.splice(items.findIndex(i => i.id === event.id), 1)
+  })
+)
 
 const add = context => {
   if (!context.data.title?.trim()) return
