@@ -2,7 +2,7 @@ import { ticked } from 'ticked-solutions-sdk'
 
 const [items, mutate] = ticked.state(ticked.entities.get('todo.item'))
 
-ticked.onEvent('todo.item-created:1', item => mutate(items => items.push(item)))
+ticked.onEvent('todo.item-added:1', item => mutate(items => items.push(item)))
 
 ticked.onEvent('todo.item-completed:1', detail => mutate(items => {
   const item = items.find(i => i.id === detail.id)
@@ -15,17 +15,17 @@ ticked.onEvent('todo.item-deleted:1', detail => mutate(items => {
 
 const add = context => {
   if (!context.data.title?.trim()) return
-  ticked.sendEvent('todo.add-item:1', {
+  ticked.sendEvent('todo.item-add:1', {
     title: context.data.title.trim(),
     description: context.data.description?.trim() || undefined
   })
 }
 
 const complete = context =>
-  ticked.sendEvent('todo.complete-item:1', { id: context.data })
+  ticked.sendEvent('todo.item-complete:1', { id: context.data })
 
 const remove = context =>
-  ticked.sendEvent('todo.delete-item:1', { id: context.data })
+  ticked.sendEvent('todo.item-delete:1', { id: context.data })
 
 export { add, complete, remove }
 

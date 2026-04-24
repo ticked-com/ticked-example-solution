@@ -2,10 +2,10 @@
   "name": "todo-agent",
   "description": "Processes todo commands and emits confirmed events with enriched state",
   "subscribes": [
-    "todo.add-item:1",
-    "todo.complete-item:1",
-    "todo.delete-item:1",
-    "todo.update-item:1"
+    "todo.item-add:1",
+    "todo.item-complete:1",
+    "todo.item-delete:1",
+    "todo.item-update:1"
   ],
   "writes": ["todo.item"]
 }

@@ -9,17 +9,17 @@ ticked.onEvent('todo.item-completed:1', event => mutate(item => Object.assign(it
 ticked.onEvent('todo.item-deleted:1',   () => ticked.navigate.to('#todo'))
 
 const update = context =>
-  ticked.sendEvent('todo.update-item:1', {
+  ticked.sendEvent('todo.item-update:1', {
     id,
     title:       context.data.title?.trim(),
     description: context.data.description?.trim() || undefined
   })
 
 const complete = () =>
-  ticked.sendEvent('todo.complete-item:1', { id })
+  ticked.sendEvent('todo.item-complete:1', { id })
 
 const remove = () =>
-  ticked.sendEvent('todo.delete-item:1', { id })
+  ticked.sendEvent('todo.item-delete:1', { id })
 
 export { update, complete, remove }
 

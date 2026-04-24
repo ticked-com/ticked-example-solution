@@ -16,9 +16,7 @@ const { createAgent } = require('./agent');
 
 const agent = createAgent({ name: 'todo-agent' });
 
-agent.on('todo.add-item:1', async (context) => {
-  console.log(JSON.stringify(context.detail));
-  console.log(JSON.stringify(context));
+agent.on('todo.item-add:1', async (context) => {
   const item = {
     id: crypto.randomUUID(),
     title: context.detail.title,
@@ -27,10 +25,10 @@ agent.on('todo.add-item:1', async (context) => {
     createdAt: new Date().toISOString(),
   };
   await context.putEntity('todo.item', item);
-  await context.sendUserEvent('todo.item-created:1', item);
+  await context.sendUserEvent('todo.item-added:1', item);
 });
 
-agent.on('todo.complete-item:1', async (context) => {
+agent.on('todo.item-complete:1', async (context) => {
   const item = await context.getEntity('todo.item', context.detail.id);
   if (!item) return;
   const updated = { ...item, status: 'completed', completedAt: new Date().toISOString() };
@@ -40,12 +38,12 @@ agent.on('todo.complete-item:1', async (context) => {
   });
 });
 
-agent.on('todo.delete-item:1', async (context) => {
+agent.on('todo.item-delete:1', async (context) => {
   await context.deleteEntity('todo.item', context.detail.id);
   await context.sendUserEvent('todo.item-deleted:1', { id: context.detail.id });
 });
 
-agent.on('todo.update-item:1', async (context) => {
+agent.on('todo.item-update:1', async (context) => {
   const item = await context.getEntity('todo.item', context.detail.id);
   if (!item) return;
   const updated = {
