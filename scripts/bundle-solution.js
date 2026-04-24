@@ -9,7 +9,7 @@
  * Auto-discovers everything from the solution folder structure:
  *   entities/{name}/1.json        → entity type  ({namespace}.{name} / 1)
  *   events/{name}/1.json          → event type   ({namespace}.{name} / 1)
- *   agents/{name}/handler.js      → agent Lambda source
+ *   agents/{name}/index.js        → agent Lambda source
  *   agents/{name}/manifest.json   → agent metadata (subscribes, writes)
  *   views/{name}.js               → view template
  *
@@ -17,7 +17,7 @@
  *   manifest.json                  (augmented with eventTypes/entityTypes/agents/views arrays)
  *   schemas/events/{type}.json
  *   schemas/entities/{type}.json
- *   agents/{name}.zip              (handler.js + platform agent.js injected by this script)
+ *   agents/{name}.zip              (index.js + platform agent.js injected by this script)
  *   views/{name}.js
  *
  * Usage:
@@ -111,11 +111,11 @@ if (fs.existsSync(agentsDir)) {
   for (const entry of fs.readdirSync(agentsDir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     const agentDir = path.join(agentsDir, entry.name);
-    const handlerPath = path.join(agentDir, 'handler.js');
+    const handlerPath = path.join(agentDir, 'index.js');
     const agentManifestPath = path.join(agentDir, 'manifest.json');
 
     if (!fs.existsSync(handlerPath)) {
-      console.warn(`  Skipping agent ${entry.name}: no handler.js found`);
+      console.warn(`  Skipping agent ${entry.name}: no index.js found`);
       continue;
     }
 
@@ -123,9 +123,9 @@ if (fs.existsSync(agentsDir)) {
       ? JSON.parse(fs.readFileSync(agentManifestPath, 'utf8'))
       : {};
 
-    // Bundle handler.js + real platform agent library (agent.js).
-    // handler.js requires('./agent') — the library is injected here at bundle time.
-    // The Lambda entry point is handler.handler.
+    // Bundle index.js + real platform agent library (agent.js).
+    // index.js requires('./agent') — the library is injected here at bundle time.
+    // The Lambda entry point is index.handler.
     const agentZip = new AdmZip();
     agentZip.addLocalFile(handlerPath, '');
     if (fs.existsSync(agentLibSrc)) {
