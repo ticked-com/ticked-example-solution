@@ -16,7 +16,7 @@ const { createAgent } = require('./agent');
 
 const agent = createAgent({ name: 'todo-agent' });
 
-agent.on('todo.item-add:1', async (context) => {
+agent.on('ticked.todo.item-add:1', async (context) => {
   const item = {
     id: crypto.randomUUID(),
     title: context.detail.title,
@@ -24,35 +24,35 @@ agent.on('todo.item-add:1', async (context) => {
     status: 'pending',
     createdAt: new Date().toISOString(),
   };
-  await context.putEntity('todo.item', item);
-  await context.sendUserEvent('todo.item-added:1', item);
+  await context.putEntity('ticked.todo.item', item);
+  await context.sendUserEvent('ticked.todo.item-added:1', item);
 });
 
-agent.on('todo.item-complete:1', async (context) => {
-  const item = await context.getEntity('todo.item', context.detail.id);
+agent.on('ticked.todo.item-complete:1', async (context) => {
+  const item = await context.getEntity('ticked.todo.item', context.detail.id);
   if (!item) return;
   const updated = { ...item, status: 'completed', completedAt: new Date().toISOString() };
-  await context.putEntity('todo.item', updated);
-  await context.sendUserEvent('todo.item-completed:1', {
+  await context.putEntity('ticked.todo.item', updated);
+  await context.sendUserEvent('ticked.todo.item-completed:1', {
     id: updated.id, status: updated.status, completedAt: updated.completedAt,
   });
 });
 
-agent.on('todo.item-delete:1', async (context) => {
-  await context.deleteEntity('todo.item', context.detail.id);
-  await context.sendUserEvent('todo.item-deleted:1', { id: context.detail.id });
+agent.on('ticked.todo.item-delete:1', async (context) => {
+  await context.deleteEntity('ticked.todo.item', context.detail.id);
+  await context.sendUserEvent('ticked.todo.item-deleted:1', { id: context.detail.id });
 });
 
-agent.on('todo.item-update:1', async (context) => {
-  const item = await context.getEntity('todo.item', context.detail.id);
+agent.on('ticked.todo.item-update:1', async (context) => {
+  const item = await context.getEntity('ticked.todo.item', context.detail.id);
   if (!item) return;
   const updated = {
     ...item,
     title:       context.detail.title       !== undefined ? context.detail.title       : item.title,
     description: context.detail.description !== undefined ? context.detail.description : item.description,
   };
-  await context.putEntity('todo.item', updated);
-  await context.sendUserEvent('todo.item-updated:1', {
+  await context.putEntity('ticked.todo.item', updated);
+  await context.sendUserEvent('ticked.todo.item-updated:1', {
     id: updated.id, title: updated.title, description: updated.description,
     status: updated.status, updatedAt: updated.updatedAt,
   });

@@ -6,17 +6,17 @@ export default function TodoDetail() {
   const [item, setItem] = useState(null)
 
   useEffect(() => {
-    ticked.entities.fetch(`todo.item.${id}`).then(data => setItem(data))
+    ticked.entities.fetch(`ticked.todo.item.${id}`).then(data => setItem(data))
   }, [])
 
-  ticked.onEvent('todo.item-updated:1',   detail => { if (detail.id === id) setItem(prev => ({ ...prev, ...detail })) })
-  ticked.onEvent('todo.item-completed:1', detail => { if (detail.id === id) setItem(prev => ({ ...prev, status: 'completed', completedAt: detail.completedAt })) })
-  ticked.onEvent('todo.item-deleted:1',   detail => { if (detail.id === id) ticked.navigate.to('todo') })
+  ticked.onEvent('ticked.todo.item-updated:1',   detail => { if (detail.id === id) setItem(prev => ({ ...prev, ...detail })) })
+  ticked.onEvent('ticked.todo.item-completed:1', detail => { if (detail.id === id) setItem(prev => ({ ...prev, status: 'completed', completedAt: detail.completedAt })) })
+  ticked.onEvent('ticked.todo.item-deleted:1',   detail => { if (detail.id === id) ticked.navigate.to('todo') })
 
   const update = (e) => {
     e.preventDefault()
     const data = Object.fromEntries(new FormData(e.currentTarget).entries())
-    ticked.sendEvent('todo.item-update:1', {
+    ticked.sendEvent('ticked.todo.item-update:1', {
       id,
       title:       data.title?.trim(),
       description: data.description?.trim() || undefined,
@@ -35,10 +35,10 @@ export default function TodoDetail() {
         {item.status === 'completed'
           ? <span className="tk-hint">Completed</span>
           : <div className="tk-row">
-              <Button type="button" onClick={() => ticked.sendEvent('todo.item-complete:1', { id })}>
+              <Button type="button" onClick={() => ticked.sendEvent('ticked.todo.item-complete:1', { id })}>
                 Mark Complete
               </Button>
-              <Button type="button" onClick={() => ticked.sendEvent('todo.item-delete:1', { id })}>
+              <Button type="button" onClick={() => ticked.sendEvent('ticked.todo.item-delete:1', { id })}>
                 Delete
               </Button>
             </div>

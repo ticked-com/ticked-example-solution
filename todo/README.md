@@ -30,26 +30,26 @@ todo/
 
 ## Domain model
 
-**Entity:** `todo.item` — a to-do item belonging to a single user.
+**Entity:** `ticked.todo.item` — a to-do item belonging to a single user.
 `userId` is the implicit partition key — enforced by the platform, never declared by the solution.
 
 **Commands (UI → agent):**
 
 | Event | Payload | Description |
 |-------|---------|-------------|
-| `todo.item-add:1` | `{ title, description? }` | Request a new item — agent assigns `id`, `createdAt`, `status` |
-| `todo.item-complete:1` | `{ id }` | Request completion — agent assigns `completedAt` |
-| `todo.item-delete:1` | `{ id }` | Request deletion |
-| `todo.item-update:1` | `{ id, title?, description? }` | Request edit — agent assigns `updatedAt` |
+| `ticked.todo.item-add:1` | `{ title, description? }` | Request a new item — agent assigns `id`, `createdAt`, `status` |
+| `ticked.todo.item-complete:1` | `{ id }` | Request completion — agent assigns `completedAt` |
+| `ticked.todo.item-delete:1` | `{ id }` | Request deletion |
+| `ticked.todo.item-update:1` | `{ id, title?, description? }` | Request edit — agent assigns `updatedAt` |
 
 **Confirmed events (agent → UI):**
 
 | Event | Payload | Description |
 |-------|---------|-------------|
-| `todo.item-added:1` | `{ id, title, description, status, createdAt }` | Full item state as persisted |
-| `todo.item-completed:1` | `{ id, status, completedAt }` | Updated fields only |
-| `todo.item-deleted:1` | `{ id }` | Tombstone |
-| `todo.item-updated:1` | `{ id, title, description, status, updatedAt }` | Full item state as persisted |
+| `ticked.todo.item-added:1` | `{ id, title, description, status, createdAt }` | Full item state as persisted |
+| `ticked.todo.item-completed:1` | `{ id, status, completedAt }` | Updated fields only |
+| `ticked.todo.item-deleted:1` | `{ id }` | Tombstone |
+| `ticked.todo.item-updated:1` | `{ id, title, description, status, updatedAt }` | Full item state as persisted |
 
 Commands carry only user intent. Confirmed events carry agent-enriched state. Local UI state is updated only on the confirmed event, not on send.
 

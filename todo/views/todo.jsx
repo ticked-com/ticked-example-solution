@@ -4,20 +4,20 @@ export default function TodoList() {
   const [items, setItems] = useState([])
 
   useEffect(() => {
-    ticked.entities.fetch('todo.item').then(data => setItems(data ?? []))
+    ticked.entities.fetch('ticked.todo.item').then(data => setItems(data ?? []))
   }, [])
 
-  ticked.onEvent('todo.item-added:1', detail =>
+  ticked.onEvent('ticked.todo.item-added:1', detail =>
     setItems(prev => [...prev, detail])
   )
 
-  ticked.onEvent('todo.item-completed:1', detail =>
+  ticked.onEvent('ticked.todo.item-completed:1', detail =>
     setItems(prev => prev.map(i =>
       i.id === detail.id ? { ...i, status: 'completed', completedAt: detail.completedAt } : i
     ))
   )
 
-  ticked.onEvent('todo.item-deleted:1', detail =>
+  ticked.onEvent('ticked.todo.item-deleted:1', detail =>
     setItems(prev => prev.filter(i => i.id !== detail.id))
   )
 
@@ -25,7 +25,7 @@ export default function TodoList() {
     e.preventDefault()
     const data = Object.fromEntries(new FormData(e.currentTarget).entries())
     if (!data.title?.trim()) return
-    ticked.sendEvent('todo.item-add:1', {
+    ticked.sendEvent('ticked.todo.item-add:1', {
       title: data.title.trim(),
       description: data.description?.trim() || undefined,
     })
@@ -46,11 +46,11 @@ export default function TodoList() {
                 </div>
                 <div className="tk-row">
                   {item.status === 'pending' &&
-                    <Button type="button" onClick={() => ticked.sendEvent('todo.item-complete:1', { id: item.id })}>
+                    <Button type="button" onClick={() => ticked.sendEvent('ticked.todo.item-complete:1', { id: item.id })}>
                       Complete
                     </Button>
                   }
-                  <Button type="button" onClick={() => ticked.sendEvent('todo.item-delete:1', { id: item.id })}>
+                  <Button type="button" onClick={() => ticked.sendEvent('ticked.todo.item-delete:1', { id: item.id })}>
                     Delete
                   </Button>
                 </div>

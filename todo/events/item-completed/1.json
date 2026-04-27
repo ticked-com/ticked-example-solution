@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://schema.ticked.io/events/todo.item-completed/1",
+  "$id": "https://schema.ticked.io/events/ticked.todo.item-completed/1",
   "title": "ItemCompleted",
   "description": "Agent confirms a to-do item has been marked as completed.",
   "type": "object",
