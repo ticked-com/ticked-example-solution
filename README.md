@@ -128,17 +128,33 @@ Each interaction involves two **separate, explicitly defined events** — a comm
 | **Command** | UI → EventBridge → agent | `todo.item-add:1` |
 | **Confirmed event** | Agent → EventBridge → UI | `todo.item-added:1` |
 
-Commands carry only user intent. Confirmed events carry agent-enriched state (assigned `id`, `createdAt`, etc.). **Never update local state on send — update on the confirmed event:**
+Commands carry user intent (and any client-generated identifiers needed for optimistic rendering). Confirmed events carry agent-enriched state (final `createdAt`, derived fields, etc.).
+
+### Optimistic UI is the default
+
+For responsive UX, **apply the mutation locally on send and reconcile when the confirmation arrives.** Generate a UUID client-side so the optimistic row has a stable identity from the moment it appears, and pass it through the command:
 
 ```js
-// Send a command — the agent assigns id and createdAt
-ticked.sendEvent('todo.item-add:1', { title: 'Buy milk' })
+const add = (title) => {
+  const id = crypto.randomUUID()
+  // Optimistic insert — flagged _pending so the UI can render a "saving…" hint
+  setItems(prev => [...prev, { id, title, status: 'pending', _pending: true }])
+  ticked.sendEvent('todo.item-add:1', { id, title })
+}
 
-// Update state only when the agent confirms, with the full enriched payload
+// Confirmation: replace the optimistic row by id (clears _pending implicitly)
 ticked.onEvent('todo.item-added:1', detail =>
-  setItems(prev => [...prev, detail])
+  setItems(prev => {
+    const idx = prev.findIndex(i => i.id === detail.id)
+    if (idx === -1) return [...prev, detail]
+    const next = prev.slice(); next[idx] = detail; return next
+  })
 )
 ```
+
+The agent must honour the supplied `id` (declare `id` as a required field on the command schema and use `context.detail.id` when writing the entity).
+
+For platform-side React code (not iframe-runtime solutions), the same pattern is available as a composable hook: `useOptimisticCollection`. See the platform README "Hooks and contexts".
 
 ---
 
