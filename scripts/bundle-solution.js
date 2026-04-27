@@ -7,8 +7,8 @@
  * the Ticked platform control plane API.
  *
  * Auto-discovers everything from the solution folder structure:
- *   entities/{name}/1.json        → entity type  ({namespace}.{name} / 1)
- *   events/{name}/1.json          → event type   ({namespace}.{name} / 1)
+ *   entities/{name}/1.json        → entity type  ({providerId}.{namespace}.{name} / 1)
+ *   events/{name}/1.json          → event type   ({providerId}.{namespace}.{name} / 1)
  *   agents/{name}/index.js        → agent Lambda source
  *   agents/{name}/manifest.json   → agent metadata (subscribes, writes)
  *   views/{name}.js               → view template
@@ -56,10 +56,24 @@ if (!fs.existsSync(manifestPath)) {
 }
 
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-const { namespace, name, version } = manifest;
+const { namespace, name, version, providerId } = manifest;
 const solutionId = namespace || name;
 
-console.log(`Bundling ${solutionId} v${version} from ${SOLUTION_DIR}\n`);
+if (!providerId) {
+  console.error(`manifest.json must declare a providerId (e.g. "ticked")`);
+  process.exit(1);
+}
+if (!namespace) {
+  console.error(`manifest.json must declare a namespace (e.g. "todo")`);
+  process.exit(1);
+}
+
+// Type prefix for all events and entities in this bundle.
+// Format: {providerId}.{namespace}.{name} — globally unique per provider.
+const typePrefix = `${providerId}.${namespace}`;
+
+console.log(`Bundling ${solutionId} v${version} from ${SOLUTION_DIR}`);
+console.log(`Type prefix: ${typePrefix}\n`);
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
 // ── discover entities ─────────────────────────────────────────────────────────
@@ -71,7 +85,7 @@ if (fs.existsSync(entitiesDir)) {
     if (!entry.isDirectory()) continue;
     const schemaPath = path.join(entitiesDir, entry.name, '1.json');
     if (!fs.existsSync(schemaPath)) continue;
-    const typeName = `${namespace}.${entry.name}`;
+    const typeName = `${typePrefix}.${entry.name}`;
     entityTypes.push({
       type: typeName,
       version: '1',
@@ -91,7 +105,7 @@ if (fs.existsSync(eventsDir)) {
     if (!entry.isDirectory()) continue;
     const schemaPath = path.join(eventsDir, entry.name, '1.json');
     if (!fs.existsSync(schemaPath)) continue;
-    const typeName = `${namespace}.${entry.name}`;
+    const typeName = `${typePrefix}.${entry.name}`;
     eventTypes.push({
       type: typeName,
       version: '1',

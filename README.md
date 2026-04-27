@@ -54,7 +54,7 @@ This script:
 2. Uploads to the platform's bundle S3 bucket
 3. POSTs the S3 key to `https://ticked.com/api/control/applications`
 
-The control plane processes the bundle asynchronously (returns 202 Accepted) and the UI receives a `platform-bundle-deployed:1` or `platform-bundle-failed:1` event when it completes. See the umbrella README for the full flow.
+The control plane processes the bundle asynchronously (returns 202 Accepted) and the UI receives a `platform.bundle-deployed:1` or `platform.bundle-failed:1` event when it completes. See the umbrella README for the full flow.
 
 ## Environment variables (`provider/.env`)
 
