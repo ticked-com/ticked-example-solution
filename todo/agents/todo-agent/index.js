@@ -18,7 +18,7 @@ const agent = createAgent({ name: 'todo-agent' });
 
 agent.on('ticked.todo.item-add:1', async (context) => {
   const item = {
-    id: crypto.randomUUID(),
+    id: context.detail.id,
     title: context.detail.title,
     description: context.detail.description || '',
     status: 'pending',

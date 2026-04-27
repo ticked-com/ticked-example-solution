@@ -9,18 +9,43 @@ export default function TodoDetail() {
     ticked.entities.fetch(`ticked.todo.item.${id}`).then(data => setItem(data))
   }, [])
 
-  ticked.onEvent('ticked.todo.item-updated:1',   detail => { if (detail.id === id) setItem(prev => ({ ...prev, ...detail })) })
-  ticked.onEvent('ticked.todo.item-completed:1', detail => { if (detail.id === id) setItem(prev => ({ ...prev, status: 'completed', completedAt: detail.completedAt })) })
-  ticked.onEvent('ticked.todo.item-deleted:1',   detail => { if (detail.id === id) ticked.navigate.to('todo') })
+  // Confirmation events reconcile optimistic state. We merge the server
+  // payload over local state and clear _pending.
+  ticked.onEvent('ticked.todo.item-updated:1', detail => {
+    if (detail.id === id) setItem(prev => ({ ...prev, ...detail, _pending: false }))
+  })
+  ticked.onEvent('ticked.todo.item-completed:1', detail => {
+    if (detail.id === id) setItem(prev => ({ ...prev, status: 'completed', completedAt: detail.completedAt, _pending: false }))
+  })
+  ticked.onEvent('ticked.todo.item-deleted:1', detail => {
+    if (detail.id === id) ticked.navigate.to('todo')
+  })
 
   const update = (e) => {
     e.preventDefault()
     const data = Object.fromEntries(new FormData(e.currentTarget).entries())
+    const title       = data.title?.trim()
+    const description = data.description?.trim() || ''
+
+    // Optimistic: reflect new values immediately. The item-updated:1
+    // confirmation will reconcile and clear _pending.
+    setItem(prev => ({ ...prev, title, description, _pending: true }))
+
     ticked.sendEvent('ticked.todo.item-update:1', {
-      id,
-      title:       data.title?.trim(),
-      description: data.description?.trim() || undefined,
+      id, title, description: description || undefined,
     })
+  }
+
+  const complete = () => {
+    setItem(prev => ({ ...prev, status: 'completed', _pending: true }))
+    ticked.sendEvent('ticked.todo.item-complete:1', { id })
+  }
+
+  const remove = () => {
+    // Optimistic navigation: leave the detail page now; the confirmation
+    // event will fire after we've already left, which is harmless.
+    ticked.sendEvent('ticked.todo.item-delete:1', { id })
+    ticked.navigate.to('todo')
   }
 
   if (!item) return <p className="tk-loading">Loading…</p>
@@ -32,15 +57,12 @@ export default function TodoDetail() {
       <section className="tk-section">
         <h2 className="tk-heading">{item.title}</h2>
         {item.description && <p className="tk-text">{item.description}</p>}
+        {item._pending && <span className="tk-hint">saving…</span>}
         {item.status === 'completed'
           ? <span className="tk-hint">Completed</span>
           : <div className="tk-row">
-              <Button type="button" onClick={() => ticked.sendEvent('ticked.todo.item-complete:1', { id })}>
-                Mark Complete
-              </Button>
-              <Button type="button" onClick={() => ticked.sendEvent('ticked.todo.item-delete:1', { id })}>
-                Delete
-              </Button>
+              <Button type="button" onClick={complete}>Mark Complete</Button>
+              <Button type="button" onClick={remove}>Delete</Button>
             </div>
         }
       </section>

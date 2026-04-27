@@ -7,13 +7,22 @@ export default function TodoList() {
     ticked.entities.fetch('ticked.todo.item').then(data => setItems(data ?? []))
   }, [])
 
+  // Confirmation events reconcile optimistic state. We replace any item
+  // matching the same id (optimistic or already-confirmed) with the
+  // server-authoritative payload, clearing _pending in the process.
   ticked.onEvent('ticked.todo.item-added:1', detail =>
-    setItems(prev => [...prev, detail])
+    setItems(prev => {
+      const idx = prev.findIndex(i => i.id === detail.id)
+      if (idx === -1) return [...prev, detail]
+      const next = prev.slice()
+      next[idx] = { ...detail }
+      return next
+    })
   )
 
   ticked.onEvent('ticked.todo.item-completed:1', detail =>
     setItems(prev => prev.map(i =>
-      i.id === detail.id ? { ...i, status: 'completed', completedAt: detail.completedAt } : i
+      i.id === detail.id ? { ...i, status: 'completed', completedAt: detail.completedAt, _pending: false } : i
     ))
   )
 
@@ -25,11 +34,43 @@ export default function TodoList() {
     e.preventDefault()
     const data = Object.fromEntries(new FormData(e.currentTarget).entries())
     if (!data.title?.trim()) return
+
+    // Optimistic: insert immediately with a client-generated id and
+    // _pending flag. The matching item-added:1 confirmation will
+    // replace this row with the server-authoritative payload.
+    const id = crypto.randomUUID()
+    const optimistic = {
+      id,
+      title:       data.title.trim(),
+      description: data.description?.trim() || '',
+      status:      'pending',
+      _pending:    true,
+    }
+    setItems(prev => [...prev, optimistic])
+
     ticked.sendEvent('ticked.todo.item-add:1', {
-      title: data.title.trim(),
-      description: data.description?.trim() || undefined,
+      id,
+      title:       optimistic.title,
+      description: optimistic.description || undefined,
     })
     e.currentTarget.reset()
+  }
+
+  const complete = (id) => {
+    // Optimistic transition. Confirmation event will idempotently re-set
+    // the same state with the authoritative completedAt timestamp.
+    setItems(prev => prev.map(i =>
+      i.id === id ? { ...i, status: 'completed', _pending: true } : i
+    ))
+    ticked.sendEvent('ticked.todo.item-complete:1', { id })
+  }
+
+  const remove = (id) => {
+    // Optimistic removal. If the agent rejects, a future failure event
+    // would need to re-insert; today every command succeeds for the user
+    // who owns the row.
+    setItems(prev => prev.filter(i => i.id !== id))
+    ticked.sendEvent('ticked.todo.item-delete:1', { id })
   }
 
   return (
@@ -42,15 +83,15 @@ export default function TodoList() {
                 <div className="tk-row">
                   <Link href={`#todo-${item.id}`}>{item.title}</Link>
                   {item.description && <span className="tk-hint">{item.description}</span>}
-                  <span className="tk-hint">{item.status}</span>
+                  <span className="tk-hint">{item._pending ? 'saving…' : item.status}</span>
                 </div>
                 <div className="tk-row">
                   {item.status === 'pending' &&
-                    <Button type="button" onClick={() => ticked.sendEvent('ticked.todo.item-complete:1', { id: item.id })}>
+                    <Button type="button" onClick={() => complete(item.id)}>
                       Complete
                     </Button>
                   }
-                  <Button type="button" onClick={() => ticked.sendEvent('ticked.todo.item-delete:1', { id: item.id })}>
+                  <Button type="button" onClick={() => remove(item.id)}>
                     Delete
                   </Button>
                 </div>
