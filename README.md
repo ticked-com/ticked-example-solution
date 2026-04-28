@@ -25,7 +25,7 @@ Create a new subdirectory following the standard solution structure:
 │       └── 1.json                JSON Schema event definition
 ├── agents/
 │   └── {agent}/
-│       ├── index.js               Agent handler using createAgent (platform-injected at bundle time)
+│       ├── index.js               Agent handler using `agent.create` (SDK injected at bundle time)
 │       └── manifest.json          subscribes + writes declarations
 └── views/
     └── {view}.jsx                 View — React JSX component (compiled at bundle time)
@@ -98,7 +98,7 @@ ticked.on(eventType, handler)
 
 Subscribes to a confirmed event delivered via AppSync after the agent has processed a command. Call at component top level — not inside `useEffect` or a callback. The handler is always the latest closure, the subscription is registered once, and it cleans up automatically on unmount. (Alias `ticked.onEvent` is retained for one release.)
 
-The view-side `ticked.on` and the agent-side `ticked.on` (from `createAgent(...)`) share the same vocabulary on purpose: views and agents bind to events the same way.
+The view-side `ticked.on` and the agent-side `ticked.on` (from `agent.create(...)`) share the same vocabulary on purpose: views and agents bind to events the same way.
 
 ```js
 ticked.on('ticked.todo.item-added:1', event =>

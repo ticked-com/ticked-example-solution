@@ -22,10 +22,10 @@
  * exactly. Agent helpers take the current `event` as the last positional arg.
  */
 
-const { createAgent } = require('./agent');
-const manifest        = require('./manifest.json');
+const agent    = require('./ticked-agent-sdk');
+const manifest = require('./manifest.json');
 
-const { ticked, handler } = createAgent(manifest);
+const { ticked, handler } = agent.create(manifest);
 
 ticked.on('ticked.todo.item-add:1', async (event) => {
   const item = {

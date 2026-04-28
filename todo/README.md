@@ -22,7 +22,7 @@ todo/
 ├── agents/
 │   └── main/
 │       ├── manifest.json          subscribes (commands) + writes
-│       └── index.js               Agent handler using createAgent (./agent injected at bundle time)
+│       └── index.js               Agent handler using `agent.create` (`./ticked-agent-sdk` injected at bundle time)
 └── views/
     ├── item.jsx                   List view — add, complete, delete; navigates to detail
     └── item-[id].jsx              Detail view — view, edit, complete, delete a single item
@@ -55,7 +55,7 @@ Commands carry only user intent. Confirmed events carry agent-enriched state. Lo
 
 ## Agent handler
 
-`agents/main/index.js` uses `createAgent` from `./agent` — the platform runtime injected at bundle time. It returns `{ agent, ticked }`. Handlers receive a single `event` argument; pass `event` as the last positional arg to every `ticked` helper.
+`agents/main/index.js` uses `agent.create(manifest)` from `./ticked-agent-sdk` — the platform runtime injected at bundle time. It returns `{ ticked, handler }`. Handlers receive a single `event` argument; pass `event` as the last positional arg to every `ticked` helper.
 
 | Field / method | Description |
 |---|---|
