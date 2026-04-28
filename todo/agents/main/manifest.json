@@ -1,5 +1,5 @@
 {
-  "name": "todo-agent",
+  "name": "main",
   "description": "Processes todo commands and emits confirmed events with enriched state",
   "subscribes": [
     "ticked.todo.item-add:1",

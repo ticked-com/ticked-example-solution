@@ -14,7 +14,7 @@
 
 const { createAgent } = require('./agent');
 
-const agent = createAgent({ name: 'todo-agent' });
+const agent = createAgent({ name: 'main' });
 
 agent.on('ticked.todo.item-add:1', async (context) => {
   const item = {

@@ -1,6 +1,6 @@
 import { ticked } from 'ticked-solutions-sdk'
 
-export default function TodoList() {
+export default function ItemList() {
   const [items, setItems] = useState([])
 
   useEffect(() => {
@@ -81,7 +81,7 @@ export default function TodoList() {
             {items.map(item => (
               <ListItem key={item.id}>
                 <div className="tk-row">
-                  <Link href={`#todo-${item.id}`}>{item.title}</Link>
+                  <Link href={`#item-${item.id}`}>{item.title}</Link>
                   {item.description && <span className="tk-hint">{item.description}</span>}
                   <span className="tk-hint">{item._pending ? 'saving…' : item.status}</span>
                 </div>

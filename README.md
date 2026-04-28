@@ -57,23 +57,26 @@ ticked                                               // solution runtime
 ### ticked.entities
 
 ```js
-ticked.entities.fetch(entityRef)   // → Promise<item[] | item>
+ticked.entities.fetch(entityType)        // → Promise<item[]>  (collection)
+ticked.entities.fetch(entityType, sk)    // → Promise<item>    (single item)
 ```
 
 Fetches entity data for the current user. Returns a Promise — use inside `useEffect`.
 
-- `'namespace.entityType'` — fetches the full collection; resolves to an array
-- `'namespace.entityType.{sk}'` — fetches a single item by sort key; resolves to the item object
+- One argument → full collection; resolves to an array
+- Two arguments → single item by sort key; resolves to the item object
+
+The entity type is the full provider-prefixed name, e.g. `ticked.todo.item`. Sort key is passed as a separate argument so type names containing dots are unambiguous.
 
 ```js
 // Collection
 useEffect(() => {
-  ticked.entities.fetch('todo.item').then(data => setItems(data ?? []))
+  ticked.entities.fetch('ticked.todo.item').then(data => setItems(data ?? []))
 }, [])
 
 // Single item
 useEffect(() => {
-  ticked.entities.fetch(`todo.item.${id}`).then(data => setItem(data))
+  ticked.entities.fetch('ticked.todo.item', id).then(data => setItem(data))
 }, [])
 ```
 
@@ -108,7 +111,7 @@ The `handler` receives the event `detail` payload directly — not the full even
 Named parameters extracted from the view filename pattern. Parameters in `[brackets]` in the filename become properties of `ticked.view`:
 
 ```
-views/todo-[id].jsx   →  ticked.view.id = '{id from the URL}'
+views/item-[id].jsx   →  ticked.view.id = '{id from the URL}'
 ```
 
 ### ticked.navigate
@@ -163,16 +166,18 @@ For platform-side React code (not iframe-runtime solutions), the same pattern is
 Filenames encode the route pattern. Parameters in `[brackets]` are extracted from the hash and exposed via `ticked.view`:
 
 ```
-views/todo.jsx          →  hash: #todo
-views/todo-[id].jsx     →  hash: #todo-{id}   →  ticked.view.id = '{id}'
+views/item.jsx          →  hash: #item
+views/item-[id].jsx     →  hash: #item-{id}   →  ticked.view.id = '{id}'
 ```
 
-Navigate between views with `ticked.navigate.to('todo')` or use a `Link` component:
+Navigate between views with `ticked.navigate.to('item')` or use a `Link` component:
 
 ```jsx
-<Link href="#todo">Back to list</Link>
-<Link href={`#todo-${item.id}`}>{item.title}</Link>
+<Link href="#item">Back to list</Link>
+<Link href={`#item-${item.id}`}>{item.title}</Link>
 ```
+
+> **Naming convention.** View files (and agent folders) should describe the role within the solution, not repeat the solution's namespace — the namespace already scopes everything. Use `item.jsx` not `todo-item.jsx`; use `agents/main/` not `agents/todo-agent/`.
 
 ---
 

@@ -1,12 +1,12 @@
 import { ticked } from 'ticked-solutions-sdk'
 
-export default function TodoDetail() {
+export default function ItemDetail() {
   const id = ticked.view.id
 
   const [item, setItem] = useState(null)
 
   useEffect(() => {
-    ticked.entities.fetch(`ticked.todo.item.${id}`).then(data => setItem(data))
+    ticked.entities.fetch('ticked.todo.item', id).then(data => setItem(data))
   }, [])
 
   // Confirmation events reconcile optimistic state. We merge the server
@@ -18,7 +18,7 @@ export default function TodoDetail() {
     if (detail.id === id) setItem(prev => ({ ...prev, status: 'completed', completedAt: detail.completedAt, _pending: false }))
   })
   ticked.onEvent('ticked.todo.item-deleted:1', detail => {
-    if (detail.id === id) ticked.navigate.to('todo')
+    if (detail.id === id) ticked.navigate.to('item')
   })
 
   const update = (e) => {
@@ -45,14 +45,14 @@ export default function TodoDetail() {
     // Optimistic navigation: leave the detail page now; the confirmation
     // event will fire after we've already left, which is harmless.
     ticked.sendEvent('ticked.todo.item-delete:1', { id })
-    ticked.navigate.to('todo')
+    ticked.navigate.to('item')
   }
 
   if (!item) return <p className="tk-loading">Loading…</p>
 
   return (
     <>
-      <Link href="#todo">← Back</Link>
+      <Link href="#item">← Back</Link>
 
       <section className="tk-section">
         <h2 className="tk-heading">{item.title}</h2>

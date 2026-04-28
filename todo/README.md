@@ -20,12 +20,12 @@ todo/
 │   ├── item-deleted/1.json        Confirmed: agent deleted the item
 │   └── item-updated/1.json        Confirmed: agent updated the item (updatedAt assigned by agent)
 ├── agents/
-│   └── todo-agent/
+│   └── main/
 │       ├── manifest.json          subscribes (commands) + writes
 │       └── index.js               Agent handler using createAgent (./agent injected at bundle time)
 └── views/
-    ├── todo.jsx                   List view — add, complete, delete; navigates to detail
-    └── todo-[id].jsx              Detail view — view, edit, complete, delete a single item
+    ├── item.jsx                   List view — add, complete, delete; navigates to detail
+    └── item-[id].jsx              Detail view — view, edit, complete, delete a single item
 ```
 
 ## Domain model
@@ -55,7 +55,7 @@ Commands carry only user intent. Confirmed events carry agent-enriched state. Lo
 
 ## Agent handler
 
-`agents/todo-agent/index.js` uses `createAgent` from `./agent` — the platform runtime injected at bundle time. Providers write against this interface; the bundler swaps `./agent` for the real platform library.
+`agents/main/index.js` uses `createAgent` from `./agent` — the platform runtime injected at bundle time. Providers write against this interface; the bundler swaps `./agent` for the real platform library.
 
 | Context property | Description |
 |-----------|-------------|
@@ -72,8 +72,10 @@ No imports needed for AWS SDK or logging — the platform handles all of that.
 
 Views are `.jsx` files — standard React components compiled to function bodies at bundle time. They have no `import` statements; the platform injects `React`, `ticked-ui` components, and the `ticked` runtime as globals before executing the compiled code.
 
-- `todo.jsx` — lists all items; provides add form and complete/delete buttons; links to the detail view
-- `todo-[id].jsx` — shows a single item fetched via `ticked.entities.fetch`; provides edit form and complete/delete actions; navigates back to the list on delete
+- `item.jsx` — lists all items; provides add form and complete/delete buttons; links to the detail view
+- `item-[id].jsx` — shows a single item fetched via `ticked.entities.fetch`; provides edit form and complete/delete actions; navigates back to the list on delete
+
+> **Naming convention.** View and agent file names should describe the role within the solution, not repeat the solution's namespace — the namespace already scopes everything. Use `item.jsx` not `todo-item.jsx`; use `agents/main/` not `agents/todo-agent/`.
 
 See the [ticked-solutions SDK reference](../README.md#solution-api-reference) for the full `ticked` API.
 
