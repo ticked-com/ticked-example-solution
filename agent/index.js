@@ -3,17 +3,21 @@
 /**
  * Solution agent library — injected into every agent zip at bundle time.
  *
- * Mirrors the platform agent library API. createAgent returns { agent, ticked }:
+ * Mirrors the platform agent library API. createAgent returns
+ * { ticked, handler }:
  *
  *   const { createAgent } = require('./agent')
- *   const { agent, ticked } = createAgent({ name: 'main' })
+ *   const { ticked, handler } = createAgent({ name: 'main' })
  *
- *   agent.on('ticked.todo.item-add:1', async (event) => {
+ *   ticked.on('ticked.todo.item-add:1', async (event) => {
  *     await ticked.putEntity('ticked.todo.item', { id: event.detail.id, ... }, event)
  *     await ticked.sendUserEvent('ticked.todo.item-added:1', { ... }, event)
  *   })
  *
- *   module.exports = { handler: agent.handler }
+ *   module.exports = { handler }
+ *
+ * Same shape as the view runtime in the browser: `ticked.on(type, handler)` to
+ * react, `ticked.sendUserEvent(type, detail, event)` to publish.
  *
  * Handler receives a single `event` argument:
  *   event['detail-type']  — versioned event type
@@ -94,6 +98,11 @@ function createAgent({ name }) {
   const handlers  = {};
 
   const ticked = {
+    on(eventType, fn) {
+      handlers[eventType] = fn;
+      return ticked;
+    },
+
     getEntity: (entityType, id, event) =>
       dbGet(entityType, event.user?.userId, id),
 
@@ -134,6 +143,7 @@ function createAgent({ name }) {
 
   function on(eventType, fn) {
     handlers[eventType] = fn;
+    return ticked;
   }
 
   async function handler(rawEvent) {
@@ -159,7 +169,7 @@ function createAgent({ name }) {
     }
   }
 
-  return { agent: { on, handler }, ticked };
+  return { agent: { on, handler }, ticked, handler };
 }
 
 module.exports = { createAgent };
