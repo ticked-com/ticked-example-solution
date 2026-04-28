@@ -1,4 +1,4 @@
-import { ticked } from 'ticked-solutions-sdk'
+import { ticked } from 'ticked-view-sdk'
 
 export default function ItemList() {
   const [items, setItems] = useState([])
@@ -10,7 +10,7 @@ export default function ItemList() {
   // Confirmation events reconcile optimistic state. We replace any item
   // matching the same id (optimistic or already-confirmed) with the
   // server-authoritative payload, clearing _pending in the process.
-  ticked.onEvent('ticked.todo.item-added:1', event =>
+  ticked.on('ticked.todo.item-added:1', event =>
     setItems(prev => {
       const idx = prev.findIndex(i => i.id === event.detail.id)
       if (idx === -1) return [...prev, event.detail]
@@ -20,13 +20,13 @@ export default function ItemList() {
     })
   )
 
-  ticked.onEvent('ticked.todo.item-completed:1', event =>
+  ticked.on('ticked.todo.item-completed:1', event =>
     setItems(prev => prev.map(i =>
       i.id === event.detail.id ? { ...i, status: 'completed', completedAt: event.detail.completedAt, _pending: false } : i
     ))
   )
 
-  ticked.onEvent('ticked.todo.item-deleted:1', event =>
+  ticked.on('ticked.todo.item-deleted:1', event =>
     setItems(prev => prev.filter(i => i.id !== event.detail.id))
   )
 
@@ -48,7 +48,7 @@ export default function ItemList() {
     }
     setItems(prev => [...prev, optimistic])
 
-    ticked.sendEvent('ticked.todo.item-add:1', {
+    ticked.sendUserEvent('ticked.todo.item-add:1', {
       id,
       title:       optimistic.title,
       description: optimistic.description || undefined,
@@ -62,7 +62,7 @@ export default function ItemList() {
     setItems(prev => prev.map(i =>
       i.id === id ? { ...i, status: 'completed', _pending: true } : i
     ))
-    ticked.sendEvent('ticked.todo.item-complete:1', { id })
+    ticked.sendUserEvent('ticked.todo.item-complete:1', { id })
   }
 
   const remove = (id) => {
@@ -70,7 +70,7 @@ export default function ItemList() {
     // would need to re-insert; today every command succeeds for the user
     // who owns the row.
     setItems(prev => prev.filter(i => i.id !== id))
-    ticked.sendEvent('ticked.todo.item-delete:1', { id })
+    ticked.sendUserEvent('ticked.todo.item-delete:1', { id })
   }
 
   return (

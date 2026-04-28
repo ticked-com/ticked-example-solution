@@ -80,26 +80,28 @@ useEffect(() => {
 }, [])
 ```
 
-### ticked.sendEvent
+### ticked.sendUserEvent
 
 ```js
-ticked.sendEvent(eventType, detail)
+ticked.sendUserEvent(eventType, detail)
 ```
 
-Sends a command event to the platform event bus. The platform injects the current user context — never include user identity in the detail payload.
+Sends a command event to the platform event bus. The platform injects the current user context — never include user identity in the detail payload. (Alias `ticked.sendEvent` is retained for one release.)
 
-Format: `'namespace.event-name:version'` e.g. `'todo.item-add:1'`
+Format: `'{providerId}.{namespace}.event-name:version'` e.g. `'ticked.todo.item-add:1'`
 
-### ticked.onEvent
+### ticked.on
 
 ```js
-ticked.onEvent(eventType, handler)
+ticked.on(eventType, handler)
 ```
 
-Subscribes to a confirmed event delivered via AppSync after the agent has processed a command. Call at component top level — not inside `useEffect` or a callback. Mirrors the platform's `onEvent` pattern: the handler is always the latest closure, the subscription is registered once, and it cleans up automatically on unmount.
+Subscribes to a confirmed event delivered via AppSync after the agent has processed a command. Call at component top level — not inside `useEffect` or a callback. The handler is always the latest closure, the subscription is registered once, and it cleans up automatically on unmount. (Alias `ticked.onEvent` is retained for one release.)
+
+The view-side `ticked.on` and the agent-side `ticked.on` (from `createAgent(...)`) share the same vocabulary on purpose: views and agents bind to events the same way.
 
 ```js
-ticked.onEvent('ticked.todo.item-added:1', event =>
+ticked.on('ticked.todo.item-added:1', event =>
   setItems(prev => [...prev, event.detail])
 )
 ```
@@ -142,11 +144,11 @@ const add = (title) => {
   const id = crypto.randomUUID()
   // Optimistic insert — flagged _pending so the UI can render a "saving…" hint
   setItems(prev => [...prev, { id, title, status: 'pending', _pending: true }])
-  ticked.sendEvent('todo.item-add:1', { id, title })
+  ticked.sendUserEvent('ticked.todo.item-add:1', { id, title })
 }
 
 // Confirmation: replace the optimistic row by id (clears _pending implicitly)
-ticked.onEvent('ticked.todo.item-added:1', event =>
+ticked.on('ticked.todo.item-added:1', event =>
   setItems(prev => {
     const idx = prev.findIndex(i => i.id === event.detail.id)
     if (idx === -1) return [...prev, event.detail]

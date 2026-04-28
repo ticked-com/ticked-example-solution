@@ -14,15 +14,19 @@
  *   event.commandId— client correlation id (or null)
  *
  * `ticked` is a helper bound to this agent's bus + provenance:
+ *   ticked.on(type, handler)        — register a handler for an event type
  *   ticked.getEntity / putEntity / deleteEntity / queryEntities — DynamoDB store
  *   ticked.sendUserEvent — publishes a confirmed event back to EventBridge + AppSync
+ *
+ * The shape mirrors the view runtime (`ticked.on` / `ticked.sendUserEvent`)
+ * exactly. Agent helpers take the current `event` as the last positional arg.
  */
 
 const { createAgent } = require('./agent');
 
-const { agent, ticked } = createAgent({ name: 'main' });
+const { ticked, handler } = createAgent({ name: 'main' });
 
-agent.on('ticked.todo.item-add:1', async (event) => {
+ticked.on('ticked.todo.item-add:1', async (event) => {
   const item = {
     id:          event.detail.id,
     title:       event.detail.title,
@@ -34,7 +38,7 @@ agent.on('ticked.todo.item-add:1', async (event) => {
   await ticked.sendUserEvent('ticked.todo.item-added:1', item, event);
 });
 
-agent.on('ticked.todo.item-complete:1', async (event) => {
+ticked.on('ticked.todo.item-complete:1', async (event) => {
   const item = await ticked.getEntity('ticked.todo.item', event.detail.id, event);
   if (!item) return;
   const updated = { ...item, status: 'completed', completedAt: new Date().toISOString() };
@@ -44,12 +48,12 @@ agent.on('ticked.todo.item-complete:1', async (event) => {
   }, event);
 });
 
-agent.on('ticked.todo.item-delete:1', async (event) => {
+ticked.on('ticked.todo.item-delete:1', async (event) => {
   await ticked.deleteEntity('ticked.todo.item', event.detail.id, event);
   await ticked.sendUserEvent('ticked.todo.item-deleted:1', { id: event.detail.id }, event);
 });
 
-agent.on('ticked.todo.item-update:1', async (event) => {
+ticked.on('ticked.todo.item-update:1', async (event) => {
   const item = await ticked.getEntity('ticked.todo.item', event.detail.id, event);
   if (!item) return;
   const updated = {
@@ -64,4 +68,4 @@ agent.on('ticked.todo.item-update:1', async (event) => {
   }, event);
 });
 
-module.exports = { handler: agent.handler };
+module.exports = { handler };

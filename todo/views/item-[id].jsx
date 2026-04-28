@@ -1,4 +1,4 @@
-import { ticked } from 'ticked-solutions-sdk'
+import { ticked } from 'ticked-view-sdk'
 
 export default function ItemDetail() {
   const id = ticked.view.id
@@ -11,13 +11,13 @@ export default function ItemDetail() {
 
   // Confirmation events reconcile optimistic state. We merge the server
   // payload over local state and clear _pending.
-  ticked.onEvent('ticked.todo.item-updated:1', event => {
+  ticked.on('ticked.todo.item-updated:1', event => {
     if (event.detail.id === id) setItem(prev => ({ ...prev, ...event.detail, _pending: false }))
   })
-  ticked.onEvent('ticked.todo.item-completed:1', event => {
+  ticked.on('ticked.todo.item-completed:1', event => {
     if (event.detail.id === id) setItem(prev => ({ ...prev, status: 'completed', completedAt: event.detail.completedAt, _pending: false }))
   })
-  ticked.onEvent('ticked.todo.item-deleted:1', event => {
+  ticked.on('ticked.todo.item-deleted:1', event => {
     if (event.detail.id === id) ticked.navigate.to('item')
   })
 
@@ -31,20 +31,20 @@ export default function ItemDetail() {
     // confirmation will reconcile and clear _pending.
     setItem(prev => ({ ...prev, title, description, _pending: true }))
 
-    ticked.sendEvent('ticked.todo.item-update:1', {
+    ticked.sendUserEvent('ticked.todo.item-update:1', {
       id, title, description: description || undefined,
     })
   }
 
   const complete = () => {
     setItem(prev => ({ ...prev, status: 'completed', _pending: true }))
-    ticked.sendEvent('ticked.todo.item-complete:1', { id })
+    ticked.sendUserEvent('ticked.todo.item-complete:1', { id })
   }
 
   const remove = () => {
     // Optimistic navigation: leave the detail page now; the confirmation
     // event will fire after we've already left, which is harmless.
-    ticked.sendEvent('ticked.todo.item-delete:1', { id })
+    ticked.sendUserEvent('ticked.todo.item-delete:1', { id })
     ticked.navigate.to('item')
   }
 
