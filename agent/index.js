@@ -3,26 +3,37 @@
 /**
  * Solution agent library — injected into every agent zip at bundle time.
  *
- * Provides createAgent() with the same API as the platform agent library.
- * Solution handlers require('./agent') and use context.detail, context.putEntity,
- * context.sendUserEvent, etc. — identical pattern to platform agents.
+ * Mirrors the platform agent library API. createAgent returns { agent, ticked }:
  *
- * The bundler swaps any local stub for this file when creating the agent zip.
+ *   const { createAgent } = require('./agent')
+ *   const { agent, ticked } = createAgent({ name: 'main' })
  *
- * EventBridge Detail structure (set by the event-api, read here):
- *   {
- *     'detail-type': 'todo.add-item:1',
- *     source:        'ticked/web',
- *     detail:        { title, description, ... },   ← domain payload
- *     _user:         { userId, email, ... },
- *     _tenant:       { orgId, tenantId },
- *   }
+ *   agent.on('ticked.todo.item-add:1', async (event) => {
+ *     await ticked.putEntity('ticked.todo.item', { id: event.detail.id, ... }, event)
+ *     await ticked.sendUserEvent('ticked.todo.item-added:1', { ... }, event)
+ *   })
  *
- * context.detail = raw.detail — mirrors platform context.js exactly.
+ *   module.exports = { handler: agent.handler }
+ *
+ * Handler receives a single `event` argument:
+ *   event['detail-type']  — versioned event type
+ *   event.source          — origin string from the wire envelope
+ *   event.time            — ISO 8601 timestamp from the wire envelope
+ *   event.detail          — domain payload
+ *   event.user            — { userId, ... } from the verified JWT (or null)
+ *   event.commandId       — client-generated correlation id (or null)
+ *
+ * `ticked` exposes the convenience helpers, each taking `event` last:
+ *   ticked.getEntity(entityType, id, event)
+ *   ticked.putEntity(entityType, item, event)
+ *   ticked.deleteEntity(entityType, id, event)
+ *   ticked.queryEntities(entityType, event)
+ *   ticked.sendUserEvent(eventType, detail, event)
+ *   ticked.onError(errorName, fn)
  *
  * Environment variables (set by the control plane when deploying the agent):
- *   AGENT_NAMESPACE   — solution namespace (e.g. "todo")
- *   AGENT_NAME        — agent name       (e.g. "todo-agent")
+ *   AGENT_NAMESPACE   — solution namespace (e.g. "ticked.todo")
+ *   AGENT_NAME        — agent name (e.g. "main")
  *   EVENT_BUS_NAME    — EventBridge bus name
  */
 
@@ -41,60 +52,62 @@ const eb  = new EventBridgeClient({});
 
 // ── Entity store ──────────────────────────────────────────────────────────────
 
-function buildStore(tableName, userId) {
-  function strip({ pk, sk, ...item }) { return item; }
+function strip({ pk, sk, ...item }) { return item; }
 
-  return {
-    async get(id) {
-      const result = await ddb.send(new GetItemCommand({
-        TableName: tableName,
-        Key: marshall({ pk: userId, sk: id }),
-      }));
-      return result.Item ? strip(unmarshall(result.Item)) : null;
-    },
-
-    async put(item) {
-      const now    = new Date().toISOString();
-      const record = {
-        pk: userId,
-        sk: item.id,
-        ...item,
-        updatedAt: now,
-        createdAt: item.createdAt || now,
-      };
-      await ddb.send(new PutItemCommand({
-        TableName: tableName,
-        Item: marshall(record, { removeUndefinedValues: true }),
-      }));
-      return strip(record);
-    },
-
-    async remove(id) {
-      await ddb.send(new DeleteItemCommand({
-        TableName: tableName,
-        Key: marshall({ pk: userId, sk: id }),
-      }));
-    },
-
-    async query() {
-      const result = await ddb.send(new QueryCommand({
-        TableName: tableName,
-        KeyConditionExpression: 'pk = :pk',
-        ExpressionAttributeValues: marshall({ ':pk': userId }),
-      }));
-      return (result.Items || []).map(raw => strip(unmarshall(raw)));
-    },
-  };
+function dbGet(tableName, userId, id) {
+  return ddb.send(new GetItemCommand({
+    TableName: tableName,
+    Key: marshall({ pk: userId, sk: id }),
+  })).then(r => r.Item ? strip(unmarshall(r.Item)) : null);
 }
 
-// ── Event publisher ───────────────────────────────────────────────────────────
+function dbPut(tableName, userId, item) {
+  const now = new Date().toISOString();
+  const record = { pk: userId, sk: item.id, ...item, updatedAt: now, createdAt: item.createdAt || now };
+  return ddb.send(new PutItemCommand({
+    TableName: tableName,
+    Item: marshall(record, { removeUndefinedValues: true }),
+  })).then(() => strip(record));
+}
 
-function buildPublisher({ user, source }) {
-  const busName = process.env.EVENT_BUS_NAME;
+function dbDelete(tableName, userId, id) {
+  return ddb.send(new DeleteItemCommand({
+    TableName: tableName,
+    Key: marshall({ pk: userId, sk: id }),
+  }));
+}
 
-  return {
-    async sendUserEvent(eventType, detail) {
-      console.log(`[agent] sendUserEvent ${eventType}`);
+function dbQuery(tableName, userId) {
+  return ddb.send(new QueryCommand({
+    TableName: tableName,
+    KeyConditionExpression: 'pk = :pk',
+    ExpressionAttributeValues: marshall({ ':pk': userId }),
+  })).then(r => (r.Items || []).map(raw => strip(unmarshall(raw))));
+}
+
+// ── createAgent ───────────────────────────────────────────────────────────────
+
+function createAgent({ name }) {
+  const namespace = process.env.AGENT_NAMESPACE;
+  const busName   = process.env.EVENT_BUS_NAME;
+  const source    = `${namespace}.${name}`;
+  const handlers  = {};
+
+  const ticked = {
+    getEntity: (entityType, id, event) =>
+      dbGet(entityType, event.user?.userId, id),
+
+    putEntity: (entityType, item, event) =>
+      dbPut(entityType, event.user?.userId, item),
+
+    deleteEntity: (entityType, id, event) =>
+      dbDelete(entityType, event.user?.userId, id),
+
+    queryEntities: (entityType, event) =>
+      dbQuery(entityType, event.user?.userId),
+
+    sendUserEvent: async (eventType, detail, event) => {
+      console.log(`[${name}] sendUserEvent ${eventType}`);
       await eb.send(new PutEventsCommand({
         Entries: [{
           EventBusName: busName,
@@ -106,71 +119,47 @@ function buildPublisher({ user, source }) {
             source,
             time:   new Date().toISOString(),
             detail,
-            _user:  user,
+            ...(event.commandId ? { commandId: event.commandId } : {}),
+            _user:  event.user || null,
           }),
         }],
       }));
     },
-  };
-}
 
-// ── Context ───────────────────────────────────────────────────────────────────
-
-function buildContext({ event, namespace, agentName }) {
-  const raw       = event.detail || {};
-  const user      = raw._user    || null;
-  const detail    = raw.detail   || {};
-  const eventType = event['detail-type'] || '';
-  const userId    = user?.userId;
-  const source    = `ticked.${namespace}.${agentName}`;
-  const publisher = buildPublisher({ user, source });
-
-  const stores = {};
-  function storeFor(entityType) {
-    return (stores[entityType] ??= buildStore(entityType, userId));
-  }
-
-  return {
-    user,
-    detail,
-    eventType,
-    putEntity:     (entityType, item) => storeFor(entityType).put(item),
-    getEntity:     (entityType, id)   => storeFor(entityType).get(id),
-    deleteEntity:  (entityType, id)   => storeFor(entityType).remove(id),
-    queryEntities: (entityType)       => storeFor(entityType).query(),
-    sendUserEvent: (type, payload)    => publisher.sendUserEvent(type, payload),
     onError: (errorName, fn) => (err) => {
       if (err.name === errorName || (err.__type || '').endsWith(errorName)) return fn(err);
       throw err;
     },
   };
-}
-
-// ── createAgent ───────────────────────────────────────────────────────────────
-
-function createAgent({ name }) {
-  const namespace = process.env.AGENT_NAMESPACE;
-  const handlers  = {};
 
   function on(eventType, fn) {
     handlers[eventType] = fn;
   }
 
-  async function handler(event) {
-    const eventType = event['detail-type'];
+  async function handler(rawEvent) {
+    const eventType = rawEvent['detail-type'];
     const fn = handlers[eventType];
     if (!fn) return;
 
-    const context = buildContext({ event, namespace, agentName: name });
+    const raw = rawEvent.detail || {};
+    const event = {
+      'detail-type': eventType,
+      source:        rawEvent.source || null,
+      time:          rawEvent.time   || null,
+      detail:        raw.detail || {},
+      user:          raw._user || null,
+      commandId:     raw.commandId || null,
+    };
+
     try {
-      await fn(context);
+      await fn(event);
     } catch (err) {
       console.error(`[${name}] error [${eventType}]:`, err);
       throw err;
     }
   }
 
-  return { on, handler };
+  return { agent: { on, handler }, ticked };
 }
 
 module.exports = { createAgent };
