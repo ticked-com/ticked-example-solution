@@ -143,6 +143,9 @@ if (fs.existsSync(agentsDir)) {
     // The Lambda entry point is index.handler.
     const agentZip = new AdmZip();
     agentZip.addLocalFile(handlerPath, '');
+    if (fs.existsSync(agentManifestPath)) {
+      agentZip.addLocalFile(agentManifestPath, '');
+    }
     if (fs.existsSync(agentLibSrc)) {
       agentZip.addFile('agent.js', fs.readFileSync(agentLibSrc));
     } else {
