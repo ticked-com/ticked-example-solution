@@ -82,23 +82,29 @@ my-solution/
 
 The bundler:
 - **Discovers** entities, events, agents, and views from folder structure — no explicit list in `manifest.json`.
-- **Injects** `agent/index.js` into each agent zip as `./agent` so handlers can `const { entity, sendEvent } = require('./agent')` without bundling the runtime.
+- **Injects** `agent/index.js` into each agent zip as `./ticked-agent-sdk` so handlers can `const agent = require('./ticked-agent-sdk')` and call `agent.create(manifest)` without bundling the runtime. The agent's `manifest.json` is also copied into the zip.
 - **Compiles** each `.jsx` view using `scripts/compile-view.js`: strips imports, runs Babel JSX→`React.createElement`, prepends a preamble that destructures `window.React`, `window.TickedUI`, and `window.ticked`. Output is a function body string the iframe can evaluate at runtime.
 
 See the umbrella README's *Provider Handbook* section for the full agent + view contracts.
 
 ## Agent runtime contract (`agent/index.js`)
 
-The injected `./agent` module exposes a small surface:
+The injected `./ticked-agent-sdk` module exposes a single factory:
 
 ```js
-const { entity, sendEvent, sendUserEvent, sendSystemEvent, log } = require('./agent')
+const agent    = require('./ticked-agent-sdk')
+const manifest = require('./manifest.json')
+
+const { ticked, handler } = agent.create(manifest)
+
+ticked.on('todo.item-created:1', (event) =>
+  ticked.putEntity('todo.item', { id: event.detail.id, title: event.detail.title }, event)
+)
+
+module.exports = { handler }
 ```
 
-- `entity.get(type, id)` / `entity.put(type, data)` / `entity.update(type, id, patches)` / `entity.remove(type, id)` / `entity.query(type)` — scoped to the current user automatically.
-- `sendEvent(type, detail)` — alias for `sendUserEvent` (the common case).
-- `sendUserEvent`, `sendSystemEvent` — publish to EventBridge with or without `_user`.
-- `log` — passes through to the platform's structured logger.
+`ticked` exposes `on`, `putEntity` / `getEntity` / `updateEntity` / `deleteEntity` / `queryEntities`, `sendUserEvent`, `sendSystemEvent`, and `onError`. The agent name and metadata come from `manifest.json` — never hard-coded. `createAgent` is retained as an alias for one release.
 
 Solution agents must not `require` anything else.
 
