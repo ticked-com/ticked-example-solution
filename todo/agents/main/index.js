@@ -23,8 +23,9 @@
  */
 
 const { createAgent } = require('./agent');
+const manifest        = require('./manifest.json');
 
-const { ticked, handler } = createAgent({ name: 'main' });
+const { ticked, handler } = createAgent(manifest);
 
 ticked.on('ticked.todo.item-add:1', async (event) => {
   const item = {
