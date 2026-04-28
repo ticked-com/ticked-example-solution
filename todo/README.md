@@ -55,16 +55,19 @@ Commands carry only user intent. Confirmed events carry agent-enriched state. Lo
 
 ## Agent handler
 
-`agents/main/index.js` uses `createAgent` from `./agent` — the platform runtime injected at bundle time. Providers write against this interface; the bundler swaps `./agent` for the real platform library.
+`agents/main/index.js` uses `createAgent` from `./agent` — the platform runtime injected at bundle time. It returns `{ agent, ticked }`. Handlers receive a single `event` argument; pass `event` as the last positional arg to every `ticked` helper.
 
-| Context property | Description |
-|-----------|-------------|
-| `context.detail` | Event payload (platform metadata stripped) |
-| `context.user` | `{ userId }` — the authenticated user |
-| `context.putEntity(type, item)` | Write an entity to the platform store |
-| `context.getEntity(type, id)` | Read a single entity by id |
-| `context.deleteEntity(type, id)` | Delete an entity |
-| `context.sendUserEvent(type, payload)` | Publish a confirmed event back to EventBridge + AppSync |
+| Field / method | Description |
+|---|---|
+| `event['detail-type']` | Versioned event type |
+| `event.source` | Origin of the event |
+| `event.time` | ISO 8601 timestamp |
+| `event.detail` | Domain payload (platform metadata stripped) |
+| `event.user` | `{ userId }` — the authenticated user |
+| `ticked.putEntity(type, item, event)` | Write an entity to the platform store |
+| `ticked.getEntity(type, keys, event)` | Read a single entity |
+| `ticked.deleteEntity(type, keys, event)` | Delete an entity |
+| `ticked.sendUserEvent(type, payload, event)` | Publish a confirmed event back to EventBridge + AppSync |
 
 No imports needed for AWS SDK or logging — the platform handles all of that.
 

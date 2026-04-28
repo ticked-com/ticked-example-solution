@@ -99,12 +99,12 @@ ticked.onEvent(eventType, handler)
 Subscribes to a confirmed event delivered via AppSync after the agent has processed a command. Call at component top level — not inside `useEffect` or a callback. Mirrors the platform's `onEvent` pattern: the handler is always the latest closure, the subscription is registered once, and it cleans up automatically on unmount.
 
 ```js
-ticked.onEvent('todo.item-added:1', detail =>
-  setItems(prev => [...prev, detail])
+ticked.onEvent('ticked.todo.item-added:1', event =>
+  setItems(prev => [...prev, event.detail])
 )
 ```
 
-The `handler` receives the event `detail` payload directly — not the full event envelope.
+The `handler` receives the full event envelope — `{ 'detail-type', source, time, detail }` — so handlers can read `event.time` or `event.source` if needed. Use `event.detail` for the domain payload.
 
 ### ticked.view
 
@@ -146,16 +146,16 @@ const add = (title) => {
 }
 
 // Confirmation: replace the optimistic row by id (clears _pending implicitly)
-ticked.onEvent('todo.item-added:1', detail =>
+ticked.onEvent('ticked.todo.item-added:1', event =>
   setItems(prev => {
-    const idx = prev.findIndex(i => i.id === detail.id)
-    if (idx === -1) return [...prev, detail]
-    const next = prev.slice(); next[idx] = detail; return next
+    const idx = prev.findIndex(i => i.id === event.detail.id)
+    if (idx === -1) return [...prev, event.detail]
+    const next = prev.slice(); next[idx] = event.detail; return next
   })
 )
 ```
 
-The agent must honour the supplied `id` (declare `id` as a required field on the command schema and use `context.detail.id` when writing the entity).
+The agent must honour the supplied `id` (declare `id` as a required field on the command schema and use `event.detail.id` when writing the entity).
 
 For platform-side React code (not iframe-runtime solutions), the same pattern is available as a composable hook: `useOptimisticCollection`. See the platform README "Hooks and contexts".
 

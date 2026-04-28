@@ -10,24 +10,24 @@ export default function ItemList() {
   // Confirmation events reconcile optimistic state. We replace any item
   // matching the same id (optimistic or already-confirmed) with the
   // server-authoritative payload, clearing _pending in the process.
-  ticked.onEvent('ticked.todo.item-added:1', detail =>
+  ticked.onEvent('ticked.todo.item-added:1', event =>
     setItems(prev => {
-      const idx = prev.findIndex(i => i.id === detail.id)
-      if (idx === -1) return [...prev, detail]
+      const idx = prev.findIndex(i => i.id === event.detail.id)
+      if (idx === -1) return [...prev, event.detail]
       const next = prev.slice()
-      next[idx] = { ...detail }
+      next[idx] = { ...event.detail }
       return next
     })
   )
 
-  ticked.onEvent('ticked.todo.item-completed:1', detail =>
+  ticked.onEvent('ticked.todo.item-completed:1', event =>
     setItems(prev => prev.map(i =>
-      i.id === detail.id ? { ...i, status: 'completed', completedAt: detail.completedAt, _pending: false } : i
+      i.id === event.detail.id ? { ...i, status: 'completed', completedAt: event.detail.completedAt, _pending: false } : i
     ))
   )
 
-  ticked.onEvent('ticked.todo.item-deleted:1', detail =>
-    setItems(prev => prev.filter(i => i.id !== detail.id))
+  ticked.onEvent('ticked.todo.item-deleted:1', event =>
+    setItems(prev => prev.filter(i => i.id !== event.detail.id))
   )
 
   const add = (e) => {

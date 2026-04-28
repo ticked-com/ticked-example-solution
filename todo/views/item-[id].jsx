@@ -11,14 +11,14 @@ export default function ItemDetail() {
 
   // Confirmation events reconcile optimistic state. We merge the server
   // payload over local state and clear _pending.
-  ticked.onEvent('ticked.todo.item-updated:1', detail => {
-    if (detail.id === id) setItem(prev => ({ ...prev, ...detail, _pending: false }))
+  ticked.onEvent('ticked.todo.item-updated:1', event => {
+    if (event.detail.id === id) setItem(prev => ({ ...prev, ...event.detail, _pending: false }))
   })
-  ticked.onEvent('ticked.todo.item-completed:1', detail => {
-    if (detail.id === id) setItem(prev => ({ ...prev, status: 'completed', completedAt: detail.completedAt, _pending: false }))
+  ticked.onEvent('ticked.todo.item-completed:1', event => {
+    if (event.detail.id === id) setItem(prev => ({ ...prev, status: 'completed', completedAt: event.detail.completedAt, _pending: false }))
   })
-  ticked.onEvent('ticked.todo.item-deleted:1', detail => {
-    if (detail.id === id) ticked.navigate.to('item')
+  ticked.onEvent('ticked.todo.item-deleted:1', event => {
+    if (event.detail.id === id) ticked.navigate.to('item')
   })
 
   const update = (e) => {
