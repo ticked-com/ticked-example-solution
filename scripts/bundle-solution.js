@@ -138,16 +138,16 @@ if (fs.existsSync(agentsDir)) {
       ? JSON.parse(fs.readFileSync(agentManifestPath, 'utf8'))
       : {};
 
-    // Bundle index.js + real platform agent library (agent.js).
-    // index.js requires('./agent') — the library is injected here at bundle time.
-    // The Lambda entry point is index.handler.
+    // Bundle index.js + real platform agent SDK as `ticked-agent-sdk.js`.
+    // index.js requires('./ticked-agent-sdk') — the library is injected here
+    // at bundle time. The Lambda entry point is index.handler.
     const agentZip = new AdmZip();
     agentZip.addLocalFile(handlerPath, '');
     if (fs.existsSync(agentManifestPath)) {
       agentZip.addLocalFile(agentManifestPath, '');
     }
     if (fs.existsSync(agentLibSrc)) {
-      agentZip.addFile('agent.js', fs.readFileSync(agentLibSrc));
+      agentZip.addFile('ticked-agent-sdk.js', fs.readFileSync(agentLibSrc));
     } else {
       console.warn(`  Warning: agent library not found at ${agentLibSrc} — agents will not work at runtime`);
     }

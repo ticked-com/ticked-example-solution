@@ -6,8 +6,9 @@
  * Mirrors the platform agent library API. createAgent returns
  * { ticked, handler }:
  *
- *   const { createAgent } = require('./agent')
- *   const { ticked, handler } = createAgent({ name: 'main' })
+ *   const agent = require('./ticked-agent-sdk')
+ *   const manifest = require('./manifest.json')
+ *   const { ticked, handler } = agent.create(manifest)
  *
  *   ticked.on('ticked.todo.item-add:1', async (event) => {
  *     await ticked.putEntity('ticked.todo.item', { id: event.detail.id, ... }, event)
@@ -172,4 +173,6 @@ function createAgent({ name }) {
   return { agent: { on, handler }, ticked, handler };
 }
 
-module.exports = { createAgent };
+// Canonical: `const agent = require('./ticked-agent-sdk'); agent.create(manifest)`
+// `createAgent` retained as a deprecated alias for one release.
+module.exports = { create: createAgent, createAgent };
