@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://schema.ticked.io/events/ticked.todo.item-updated/1",
+  "title": "ItemUpdated",
+  "description": "Agent confirms a to-do item has been updated. Contains the full updated item state.",
+  "type": "object",
+  "required": ["id", "title", "status", "updatedAt"],
+  "properties": {
+    "id":          { "type": "string" },
+    "title":       { "type": "string" },
+    "description": { "type": "string" },
+    "status":      { "type": "string", "enum": ["pending", "completed"] },
+    "updatedAt":   { "type": "string", "format": "date-time" }
+  }
+}

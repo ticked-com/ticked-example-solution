@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://schema.ticked.io/events/ticked.todo.item-added/1",
+  "title": "ItemAdded",
+  "description": "Agent confirms a new to-do item has been created. Contains the full item state as persisted.",
+  "type": "object",
+  "required": ["id", "title", "status", "createdAt"],
+  "properties": {
+    "id":          { "type": "string", "description": "Agent-assigned UUID" },
+    "title":       { "type": "string" },
+    "description": { "type": "string" },
+    "status":      { "type": "string", "enum": ["pending"] },
+    "createdAt":   { "type": "string", "format": "date-time" }
+  }
+}

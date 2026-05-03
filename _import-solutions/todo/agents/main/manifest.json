@@ -1,0 +1,11 @@
+{
+  "name": "main",
+  "description": "Processes todo commands and emits confirmed events with enriched state",
+  "subscribes": [
+    "ticked.todo.item-add:1",
+    "ticked.todo.item-complete:1",
+    "ticked.todo.item-delete:1",
+    "ticked.todo.item-update:1"
+  ],
+  "writes": ["ticked.todo.item"]
+}

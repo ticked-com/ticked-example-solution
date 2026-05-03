@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://schema.ticked.io/events/ticked.todo.item-completed/1",
+  "title": "ItemCompleted",
+  "description": "Agent confirms a to-do item has been marked as completed.",
+  "type": "object",
+  "required": ["id", "status", "completedAt"],
+  "properties": {
+    "id":          { "type": "string" },
+    "status":      { "type": "string", "enum": ["completed"] },
+    "completedAt": { "type": "string", "format": "date-time" }
+  }
+}
